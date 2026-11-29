@@ -1,14 +1,8 @@
-const { json, required, supabase, stripeSignatureIsValid } = require('./_course');
+const { json, required, supabase, courseUserForSession, grantAccess, stripeSignatureIsValid } = require('./_course');
 
-async function grantAccess(session) {
-  const userId = session.metadata?.supabase_user_id || session.client_reference_id;
-  if (!userId) throw new Error('Checkout session has no course user reference.');
-  const response = await supabase('/rest/v1/user_entitlements?on_conflict=user_id,product_key', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ user_id: userId, product_key: 'full-course', status: 'active', stripe_customer_id: session.customer, stripe_checkout_session_id: session.id, updated_at: new Date().toISOString() })
-  });
-  if (!response.ok) throw new Error(`Could not save access: ${await response.text()}`);
+async function fulfil(session) {
+  const user = await courseUserForSession(session);
+  await grantAccess(session, user.id);
 }
 
 /* Only a full refund ends access (charge.refunded also fires for partial ones). */
@@ -38,8 +32,8 @@ exports.handler = async (event) => {
     const stripeEvent = JSON.parse(payload);
     const object = stripeEvent.data.object;
     // Delayed payment methods complete checkout while still 'unpaid', then send async_payment_succeeded.
-    if (stripeEvent.type === 'checkout.session.completed' && object.payment_status !== 'unpaid') await grantAccess(object);
-    if (stripeEvent.type === 'checkout.session.async_payment_succeeded') await grantAccess(object);
+    if (stripeEvent.type === 'checkout.session.completed' && object.payment_status !== 'unpaid') await fulfil(object);
+    if (stripeEvent.type === 'checkout.session.async_payment_succeeded') await fulfil(object);
     if (stripeEvent.type === 'charge.refunded') await revokeRefundedAccess(object);
     return json(200, { received: true });
   } catch (error) {

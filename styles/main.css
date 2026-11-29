@@ -53,6 +53,7 @@
   .signup-or::before, .signup-or::after { content: ''; flex: 1; height: 1px; background: rgba(61,74,46,.16); }
   .signup-or span { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .2em; text-transform: uppercase; }
   .signup-unlock { display: flex; flex-direction: column; align-items: center; gap: .5rem; width: 100%; max-width: 340px; }
+  .course-login-link { border: 0; background: none; padding: 2px; cursor: pointer; color: var(--olive); font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em; text-decoration: underline; text-underline-offset: 2px; }
   .signup-unlock-sub { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 
   /* ── Module switcher:  [ ‹ ]  [ M1 — Who Are You?  ▾ ]  [ › ]  ──
@@ -264,6 +265,12 @@
   .combo-h { background: rgba(201,168,76,.15); color: #8a6b1a; }
 
   /* Shared blocks */
+  /* Shown under the outline of a module that isn't built yet (access:"soon"). */
+  .coming-soon { display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; border-left: 3px solid var(--gold); padding: .2rem 0 .2rem 1rem; }
+  .coming-soon__label { font-family: var(--font-mono); font-size: 8px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+  .coming-soon__text { font-family: var(--font-display); font-style: italic; font-size: clamp(13px,1.6vw,15px); line-height: 1.45; color: var(--charcoal); }
+  /* "soon" tag after the level in the module switcher's list, where paid modules show a padlock. */
+  .sw-item.is-soon .sw-item__level::after { content: 'soon'; margin-left: .45em; padding: 1px 5px; border-radius: 2px; background: var(--gold-pale); color: var(--olive); }
   .drill-block { background: var(--gold-pale); border: 1px solid rgba(201,168,76,.38); border-radius: 4px; padding: .75rem .9rem; }
   .drill-label { font-family: var(--font-mono); font-size: 8px; letter-spacing: .15em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
   .drill-text { font-size: 11px; color: var(--charcoal); line-height: 1.55; }

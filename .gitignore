@@ -18,3 +18,6 @@ Thumbs.db
 
 # Claude Code personal overrides (per-user MCP server approvals, etc.)
 .claude/settings.local.json
+
+# Local Netlify folder
+.netlify

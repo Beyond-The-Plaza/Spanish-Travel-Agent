@@ -5,12 +5,25 @@ import { modules, drillWords, stepLabels, m1StepLabels } from '../data/modules.j
    from local files. It can only be on when the page is served from this machine
    (localhost, 127.x.x.x, ::1), so it can never be active on a deployed site.
    Add ?paywall=on to the URL to switch it off locally and exercise the real
-   paywall path (e.g. with `netlify dev`). */
+   paywall path (e.g. with `netlify dev`). The choice is remembered for this tab,
+   because the Stripe and sign-in-email redirects come back without it;
+   ?paywall=off switches dev mode back on. */
 const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/.test(window.location.hostname);
-const DEV_BYPASS = LOCAL_HOST && new URLSearchParams(window.location.search).get('paywall') !== 'on';
+function realPaywallRequested() {
+  const choice = new URLSearchParams(window.location.search).get('paywall');
+  try {
+    if (choice === 'on') sessionStorage.setItem('btp_paywall', 'on');
+    if (choice === 'off') sessionStorage.removeItem('btp_paywall');
+    return sessionStorage.getItem('btp_paywall') === 'on';
+  } catch (error) {
+    return choice === 'on';   // storage blocked: fall back to the URL alone
+  }
+}
+const DEV_BYPASS = LOCAL_HOST && !realPaywallRequested();
 
 let currentStep = 0;
 let currentIndex = 0;   // module on screen right now; the switcher's prev/next arrows step from here
+let shownModule = null;   // the module render() last put on screen
 const standardContentTemplate = document.getElementById('std-content').innerHTML;
 
 // Per-module background photo, keyed by module number (m.n).
@@ -196,7 +209,10 @@ function render(i) {
     document.getElementById('std-content').innerHTML = standardContentTemplate;
     document.getElementById('std-content').style.display = '';
     document.getElementById('std-signup').style.display  = 'none';
+    document.querySelector('#std-signup .signup-label').textContent =
+      m.access === 'soon' ? `Get notified when Module ${m.n} launches` : 'Interested in more?';
   }
+  shownModule = m;
   document.getElementById('m0-dots').style.display        = isM0 ? 'flex' : 'none';
   document.getElementById('m0-step-label').style.display  = isM0 ? 'block' : 'none';
   document.getElementById('m1-dots').style.display        = isM1 ? 'flex' : 'none';
@@ -216,6 +232,8 @@ function render(i) {
     }
   } else if (isPaidMulti) {
     setupPaidModule(m);
+  } else if (m.access === 'soon') {
+    document.getElementById('std-content').innerHTML = '<div class="hook-block"><div class="hook-label">Coming soon</div><div class="hook-text">Loading the module outline…</div></div>';
   } else if (m.access === 'paid') {
     document.getElementById('std-content').innerHTML = '<div class="hook-block"><div class="hook-label">Course member</div><div class="hook-text">Loading your lesson…</div></div>';
   } else {
@@ -235,8 +253,35 @@ function render(i) {
   pl.style.animation = 'none'; pl.offsetHeight; pl.style.animation = '';
 }
 
+/* Modules not built yet: show the outline, say it's coming soon and offer the
+   mailing list. Free to everyone — there's nothing to buy yet. */
+async function openComingSoon(i) {
+  const m = modules[i];
+  render(i);
+  let outline = '';
+  try {
+    const res = await fetch(m.outline);
+    if (!res.ok) throw new Error(res.status);
+    const template = document.createElement('template');
+    template.innerHTML = await res.text();
+    const view = template.content.querySelector('.std-view');
+    view.querySelector('.step-nav')?.remove();
+    outline = view.innerHTML;
+  } catch (error) {
+    console.warn(`[app] couldn’t load the outline for M${m.n}`, error);
+  }
+  if (shownModule !== m) return;   // user switched module while we waited
+  document.getElementById('std-content').innerHTML = `${outline}
+    <div class="coming-soon">
+      <div class="coming-soon__label">Coming soon</div>
+      <div class="coming-soon__text">This module is still being written. Join the list and we’ll email you when it launches.</div>
+      <button class="nav-btn nav-btn--complete" onclick="showSignup()">Notify me →</button>
+    </div>`;
+}
+
 async function openModule(i) {
   const m = modules[i];
+  if (m.access === 'soon') return openComingSoon(i);
   if (m.access !== 'paid') return render(i);
   // Multi-step paid modules render their static step 1 immediately; steps 2+ load on demand.
   if (m.preview) return render(i);
@@ -314,7 +359,7 @@ function buildSwitcher() {
     let head = '';
     if (m.track && m.track !== lastTrack) { head = `<div class="sw-group" data-track="${esc(trackKey(m.track))}">${esc(tripName(m.track))}</div>`; lastTrack = m.track; }
     return head +
-      `<button type="button" class="sw-item${m.access === 'paid' ? ' is-locked' : ''}" data-i="${i}" data-track="${esc(trackKey(m.track))}">` +
+      `<button type="button" class="sw-item${m.access === 'paid' ? ' is-locked' : ''}${m.access === 'soon' ? ' is-soon' : ''}" data-i="${i}" data-track="${esc(trackKey(m.track))}">` +
         `<span class="sw-item__num">M${esc(m.n)}</span>` +
         `<span class="sw-item__title">${esc(m.title)}</span>` +
         `<span class="sw-item__level">${esc(m.level || '')}</span>` +   // paid modules get a padlock after this (styles/course-access.css)
@@ -402,6 +447,18 @@ function updateSwitcher(i) {
 }
 
 buildSwitcher();
+
+/* Book 1 buyers lose the padlock on Book 1 modules. If access can't be checked
+   (backend down), the padlocks are left as they are. */
+function updateSwitcherLocks(access) {
+  if (!access || !access.loaded || access.unavailable || access.configurationRequired) return;
+  switcher.querySelectorAll('.sw-item').forEach((el) => {
+    const m = modules[Number(el.dataset.i)];
+    el.classList.toggle('is-locked', m.access === 'paid' && !(access.paid && m.book === 1));
+  });
+}
+window.addEventListener('btp:entitlement', (event) => updateSwitcherLocks(event.detail));
+updateSwitcherLocks(window.courseAccess?.entitlement);   // access may have loaded before this script
 
 function showSignup() {
   document.getElementById('std-content').style.display = 'none';

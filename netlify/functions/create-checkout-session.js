@@ -13,22 +13,24 @@ function siteOrigin(event) {
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed.' });
   try {
+    // Signing in is optional: guests pay first and are signed in when Stripe sends them back.
     const user = await authenticatedUser(event);
-    if (!user) return json(401, { error: 'Sign in required.' });
-    if (await hasCourseAccess(user.id)) return json(409, { error: 'You already have full access.', code: 'already_paid' });
-    const priceId = required('STRIPE_FULL_COURSE_PRICE_ID');
+    if (user && await hasCourseAccess(user.id)) return json(409, { error: 'You already have full access.', code: 'already_paid' });
+    const priceId = required('STRIPE_BOOK1_PRICE_ID');
     const origin = siteOrigin(event);
     const form = new URLSearchParams({
       mode: 'payment',
       'line_items[0][price]': priceId,
       'line_items[0][quantity]': '1',
       'managed_payments[enabled]': 'true',
-      customer_email: user.email,
-      client_reference_id: user.id,
-      'metadata[supabase_user_id]': user.id,
-      success_url: `${origin}/Splash-draftv3-parrot.html?checkout=success`,
+      success_url: `${origin}/Splash-draftv3-parrot.html?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/Splash-draftv3-parrot.html?checkout=cancelled`
     });
+    if (user) {
+      form.set('customer_email', user.email);
+      form.set('client_reference_id', user.id);
+      form.set('metadata[supabase_user_id]', user.id);
+    }
     const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${required('STRIPE_SECRET_KEY')}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': STRIPE_API_VERSION },

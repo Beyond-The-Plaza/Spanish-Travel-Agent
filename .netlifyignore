@@ -3,9 +3,7 @@
 private-course-source/
 modules/m2-going-places.html
 modules/m4-day-in-life.html
-modules/m8-para-vs-por.html
-modules/m12-subjunctive.html
-modules/m16-poetry-song-culture.html
+# M8/M12/M16 outlines are deliberately public: they're the "coming soon" previews.
 
 # Never publish local configuration or secrets.
 .env

@@ -17,5 +17,18 @@ alter table public.user_entitlements enable row level security;
 -- Do not create browser policies here. Only the server can read or write
 -- entitlements, which prevents customers from editing their own access.
 
+-- Guest checkout (pay first, signed in automatically on return). Safe to re-run.
+-- Marks a purchase's one-time automatic sign-in as used.
+alter table public.user_entitlements add column if not exists sign_in_claimed_at timestamptz;
+
+-- Finds the account for the email a guest paid with. Server-only: the browser must
+-- never be able to look up accounts by email.
+create or replace function public.course_user_id_for_email(p_email text)
+returns uuid
+language sql stable security definer set search_path = ''
+as $$ select id from auth.users where lower(email) = lower(p_email) limit 1 $$;
+revoke all on function public.course_user_id_for_email(text) from public, anon, authenticated;
+grant execute on function public.course_user_id_for_email(text) to service_role;
+
 -- Create a private bucket in Storage named "course-modules". Do not make it
 -- public and do not add public read policies for it.

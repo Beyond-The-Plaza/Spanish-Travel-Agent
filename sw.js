@@ -6,7 +6,7 @@
  * cross-origin requests (Google Fonts, React/Babel, ConvertKit CDNs)
  * pass straight through to the network.
  * ───────────────────────────────────────────────────────────── */
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v16';
 const CACHE_NAME = 'btp-shell-' + CACHE_VERSION;
 
 /* Same-origin files that make up the installable app shell. */
@@ -36,6 +36,9 @@ const PRECACHE = [
   'modules/preview/m4-day-in-life.html',
   'modules/preview/m5-first-conversations.html',
   'modules/preview/m6-verb-mastery.html',
+  'modules/m8-para-vs-por.html',
+  'modules/m12-subjunctive.html',
+  'modules/m16-poetry-song-culture.html',
   'modules/popups/m0-complete.html',
   'modules/popups/m1-complete.html',
   'modules/popups/m2-complete.html',

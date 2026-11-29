@@ -10,6 +10,8 @@
 .course-access__primary { width: 100%; margin-top: 1rem; padding: 13px; border: 0; border-radius: 3px; background: var(--olive); color: var(--white); cursor: pointer; font: 500 10px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
 .course-access form .course-access__primary { margin-top: .25rem; }
 .course-access__close { position: absolute; top: .7rem; right: .8rem; padding: .2rem; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 23px; }
+.course-access__alt { margin-top: .9rem; text-align: center; font-size: 13px !important; }
+.course-access__alt a { color: var(--olive); }
 .course-access__message { min-height: 1.25em; margin-top: .8rem; color: var(--terracotta) !important; font-size: 12px !important; }
 /* Paid modules show a small padlock after their level in the module switcher's list.
    The SVG is used as a mask so the icon inherits the text colour. */

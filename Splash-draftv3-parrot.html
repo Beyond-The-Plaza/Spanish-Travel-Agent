@@ -135,8 +135,9 @@
       <div class="signup-note">No spam. Unsubscribe any time</div>
       <div class="signup-or"><span>or</span></div>
       <div class="signup-unlock">
-        <button class="course-unlock-button" type="button" onclick="courseAccess.showPaywall()">Unlock full course</button>
+        <button class="course-unlock-button" type="button" onclick="courseAccess.startCheckout().catch(() => courseAccess.showPaywall())">Unlock full course</button>
         <div class="signup-unlock-sub">Lifetime access to every module</div>
+        <button class="course-login-link" type="button" onclick="courseAccess.showLogin()">Already bought it? Log in</button>
       </div>
     </div>
   </div>

@@ -16,7 +16,14 @@
     return client;
   }
 
+  /* Re-checks access and announces it, so the page can update (e.g. switcher padlocks). */
   async function refreshEntitlement() {
+    await loadEntitlement();
+    window.dispatchEvent(new CustomEvent('btp:entitlement', { detail: entitlement }));
+    return entitlement;
+  }
+
+  async function loadEntitlement() {
     // Supabase settings missing = a real configuration problem. The supabase-js script simply
     // not loading (offline, blocked CDN) is an outage and must not look like "not paid".
     if (!config.supabaseUrl || !config.supabaseAnonKey) return entitlement = { loaded: true, paid: false, configurationRequired: true };
@@ -54,14 +61,17 @@
     if (error) throw error;
   }
 
+  /* Signed-in members buy against their account; anyone else checks out as a guest
+     and is signed in automatically when Stripe sends them back. */
   async function startCheckout() {
     const supabase = getClient();
     if (!supabase) throw new Error('Course payments have not been configured yet.');
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { showPaywall(); return; }
+    const headers = { 'Content-Type': 'application/json' };
+    if (session) headers.Authorization = `Bearer ${session.access_token}`;
     const response = await fetch('/.netlify/functions/create-checkout-session', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      headers,
       body: JSON.stringify({ productKey: config.courseProductKey })
     });
     const contentType = response.headers.get('content-type') || '';
@@ -82,6 +92,22 @@
     modal.className = 'course-access';
     modal.innerHTML = `<div class="course-access__scrim" data-course-action="close"></div><section class="course-access__card" role="dialog" aria-modal="true" aria-labelledby="course-access-title"><button class="course-access__close" aria-label="Close" data-course-action="close">×</button><div class="course-access__eyebrow">Beyond the Plaza</div><h2 id="course-access-title">${title}</h2>${body}<p class="course-access__message" aria-live="polite"></p></section>`;
     document.body.appendChild(modal);
+    const message = modal.querySelector('.course-access__message');
+    modal.addEventListener('click', async (event) => {
+      const action = event.target.closest('[data-course-action]')?.dataset.courseAction;
+      if (action === 'close') return modal.remove();
+      if (action === 'login') { event.preventDefault(); return showLogin(); }
+      if (action !== 'checkout') return;
+      try { message.textContent = 'Opening secure checkout…'; await startCheckout(); } catch (error) { message.textContent = error.message; }
+    });
+    const form = modal.querySelector('form');
+    if (form) form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        await sendMagicLink(form.querySelector('input').value);
+        message.textContent = 'Check your inbox for your sign-in link.';
+      } catch (error) { message.textContent = error.message; }
+    });
     return modal;
   }
 
@@ -90,44 +116,61 @@
     if (entitlement.paid) return openModal('You’re in', '<p>You have full access to every module.</p>');
     // Can't tell whether they've paid, so never offer a purchase here.
     if (entitlement.unavailable) return openModal('Temporarily unavailable', '<p>We can’t reach the course service right now. Please try again shortly.</p>');
-    const signedIn = entitlement.signedIn;
-    const body = signedIn
-      ? `<p>Your account is ready. Unlock the complete course whenever you are.</p>
-         <button class="course-access__primary" data-course-action="checkout">Unlock full course</button>`
-      : `<p>Enter your email and we’ll send a secure sign-in link. Your progress and access stay with you.</p>
-         <form data-course-action="magic-link"><label for="course-email">Email address</label><input id="course-email" type="email" required placeholder="you@example.com"><button class="course-access__primary" type="submit">Continue</button></form>`;
-    const modal = openModal('Unlock the full course', body);
-    modal.addEventListener('click', async (event) => {
-      const action = event.target.closest('[data-course-action]')?.dataset.courseAction;
-      if (!action) return;
-      if (action === 'close') return modal.remove();
-      const message = modal.querySelector('.course-access__message');
-      try {
-        if (action === 'checkout') { message.textContent = 'Opening secure checkout…'; await startCheckout(); }
-      } catch (error) { message.textContent = error.message; }
-    });
-    const form = modal.querySelector('form');
-    if (form) form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const message = modal.querySelector('.course-access__message');
-      try {
-        await sendMagicLink(form.querySelector('input').value);
-        message.textContent = 'Check your inbox for your sign-in link.';
-      } catch (error) { message.textContent = error.message; }
-    });
+    const login = entitlement.signedIn ? '' : '<p class="course-access__alt">Already bought it? <a href="#" data-course-action="login">Log in</a></p>';
+    openModal('Unlock the full course', `<p>Lifetime access to every lesson, with audio and interactive practice.</p>
+      <button class="course-access__primary" data-course-action="checkout">Unlock full course</button>${login}`);
+  }
+
+  async function showLogin(intro = 'Enter the email you used at checkout and we’ll send you a secure sign-in link.') {
+    if (!entitlement.loaded) await refreshEntitlement();
+    if (entitlement.signedIn) return showPaywall();
+    openModal('Log in', `<p>${intro}</p>
+      <form><label for="course-email">Email address</label><input id="course-email" type="email" required placeholder="you@example.com"><button class="course-access__primary" type="submit">Send sign-in link</button></form>`);
+  }
+
+  /* Swaps the paid checkout session for a one-time sign-in token, so a guest buyer
+     comes back already signed in. Returns 'ok', 'pending' or 'failed'. */
+  async function signInAfterCheckout(checkoutSessionId) {
+    try {
+      const response = await fetch('/.netlify/functions/checkout-sign-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: checkoutSessionId })
+      });
+      if (response.status === 202) return 'pending';
+      if (!response.ok) return 'failed';
+      const { tokenHash } = await response.json();
+      const { error } = await getClient().auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+      return error ? 'failed' : 'ok';
+    } catch (error) {
+      return 'failed';
+    }
+  }
+
+  /* Reads a one-shot URL flag and removes it, so a reload doesn't repeat the action. */
+  function takeUrlParam(name) {
+    const params = new URLSearchParams(window.location.search);
+    const value = params.get(name);
+    if (value === null) return null;
+    params.delete(name);
+    const query = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+    return value;
   }
 
   /* Access is granted by the Stripe webhook, which can land a few seconds after the
      customer returns, so wait for it rather than offering the purchase again. */
   async function handleCheckoutReturn() {
-    const params = new URLSearchParams(window.location.search);
-    const status = params.get('checkout');
-    if (!status) return;
-    params.delete('checkout');
-    const query = params.toString();
-    window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+    const status = takeUrlParam('checkout');
+    const checkoutSessionId = takeUrlParam('session_id');
     if (status !== 'success') return;
     openModal('Thank you!', '<p>Confirming your payment…</p>');
+    await refreshEntitlement();
+    if (!entitlement.signedIn && checkoutSessionId) {
+      const signIn = await signInAfterCheckout(checkoutSessionId);
+      if (signIn === 'pending') return showLogin('Your payment is still processing. Once it completes, log in with the email you used at checkout.');
+      if (signIn === 'failed') return showLogin('Your payment went through. Log in with the email you used at checkout to start learning.');
+    }
     for (let attempt = 0; attempt < CHECKOUT_POLL_ATTEMPTS; attempt += 1) {
       await refreshEntitlement();
       if (entitlement.paid || entitlement.signedIn === false) return showPaywall();
@@ -215,7 +258,7 @@
     try { await withStore('readwrite', (store) => store.clear()); } catch (error) { /* nothing to clear */ }
   }
 
-  window.courseAccess = { refreshEntitlement, showPaywall, startCheckout, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
+  window.courseAccess = { refreshEntitlement, showPaywall, showLogin, startCheckout, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
   if (configured()) {
     getClient().auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') { forgetUser(); clearLessonCache(); }
@@ -223,6 +266,8 @@
       setTimeout(refreshEntitlement, 0);
     });
     refreshEntitlement();
-    handleCheckoutReturn();
+    // This script loads in <head>; the return modal needs <body> to exist first.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', handleCheckoutReturn, { once: true });
+    else handleCheckoutReturn();
   }
 }());

@@ -60,6 +60,55 @@ async function hasCourseAccess(userId) {
   return (await response.json()).length > 0;
 }
 
+async function stripeGet(path) {
+  const response = await fetch(`https://api.stripe.com/v1/${path}`, {
+    headers: { Authorization: `Bearer ${required('STRIPE_SECRET_KEY')}` }
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error?.message || `Stripe returned ${response.status}`);
+  return body;
+}
+
+async function userIdForEmail(email) {
+  const response = await supabase('/rest/v1/rpc/course_user_id_for_email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_email: email })
+  });
+  if (!response.ok) throw new Error(`Account lookup failed: ${await response.text()}`);
+  return response.json();
+}
+
+/* The account a checkout session pays for: the signed-in member who started it, or for a
+   guest checkout, the account for the email they paid with (created if it doesn't exist). */
+async function courseUserForSession(session) {
+  const userId = session.metadata?.supabase_user_id || session.client_reference_id;
+  if (userId) return { id: userId, guest: false };
+  const email = session.customer_details?.email;
+  if (!email) throw new Error('Checkout session has no customer email.');
+  const existing = await userIdForEmail(email);
+  if (existing) return { id: existing, email, guest: true };
+  const created = await supabase('/auth/v1/admin/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, email_confirm: true })
+  });
+  if (created.ok) return { id: (await created.json()).id, email, guest: true };
+  // Lost a race with the webhook or the return page creating the same account.
+  const raced = await userIdForEmail(email);
+  if (raced) return { id: raced, email, guest: true };
+  throw new Error(`Could not create course account: ${await created.text()}`);
+}
+
+async function grantAccess(session, userId) {
+  const response = await supabase('/rest/v1/user_entitlements?on_conflict=user_id,product_key', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, product_key: 'full-course', status: 'active', stripe_customer_id: session.customer, stripe_checkout_session_id: session.id, updated_at: new Date().toISOString() })
+  });
+  if (!response.ok) throw new Error(`Could not save access: ${await response.text()}`);
+}
+
 function stripeSignatureIsValid(payload, signature) {
   const secret = required('STRIPE_WEBHOOK_SECRET');
   // --- START webhook signature hardening ---
@@ -75,4 +124,4 @@ function stripeSignatureIsValid(payload, signature) {
   // --- END webhook signature hardening ---
 }
 
-module.exports = { json, unavailable, BackendUnavailableError, required, authenticatedUser, supabase, hasCourseAccess, stripeSignatureIsValid };
+module.exports = { json, unavailable, BackendUnavailableError, required, authenticatedUser, supabase, hasCourseAccess, stripeGet, courseUserForSession, grantAccess, stripeSignatureIsValid };
