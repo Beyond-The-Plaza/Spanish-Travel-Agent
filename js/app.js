@@ -460,6 +460,26 @@ function updateSwitcherLocks(access) {
 window.addEventListener('btp:entitlement', (event) => updateSwitcherLocks(event.detail));
 updateSwitcherLocks(window.courseAccess?.entitlement);   // access may have loaded before this script
 
+/* ── Settings menu: the gear in the header. "Account" opens the account pop-up
+   (js/course-access.js); "Tweaks" opens the design panel (tweaks-panel.jsx). ── */
+function setupSettingsMenu() {
+  const toggle = document.getElementById('settings-toggle');
+  const menu = document.getElementById('settings-menu');
+  const setOpen = (open) => { menu.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); };
+
+  toggle.addEventListener('click', () => setOpen(menu.hidden));
+  menu.addEventListener('click', (e) => {
+    const choice = e.target.closest('[data-settings]')?.dataset.settings;
+    if (!choice) return;
+    setOpen(false);
+    if (choice === 'account') window.courseAccess?.showAccount();
+    if (choice === 'tweaks') window.dispatchEvent(new Event('btp:toggle-tweaks'));
+  });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.settings')) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setOpen(false); toggle.focus(); } });
+}
+setupSettingsMenu();
+
 function showSignup() {
   document.getElementById('std-content').style.display = 'none';
   document.getElementById('std-signup').style.display  = 'flex';

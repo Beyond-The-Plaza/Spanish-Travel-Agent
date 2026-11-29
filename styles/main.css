@@ -44,6 +44,31 @@
   .page-title { font-family: var(--font-display); font-style: italic; font-weight: 700; font-size: 22px; color: var(--charcoal); }
   .page-header__right { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; }
   .page-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  /* ── Settings: gear in the header's top-right corner, opening a small menu (Account, Tweaks).
+     Pinned to the corner so it stays there when the header wraps on a phone. ── */
+  .page-header { position: relative; padding-right: 48px; }
+  .settings { position: absolute; top: 0; right: 0; z-index: 40; }
+  .settings__toggle {
+    display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%;
+    border: 1px solid rgba(61,74,46,.25); background: var(--cream); color: var(--olive); cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .settings__toggle svg { width: 18px; height: 18px; transition: transform .3s; }
+  .settings__toggle:hover, .settings__toggle[aria-expanded="true"] { background: var(--olive); color: var(--white); border-color: var(--olive); }
+  .settings__toggle[aria-expanded="true"] svg { transform: rotate(60deg); }
+  .settings__menu {
+    position: absolute; top: calc(100% + 6px); right: 0; min-width: 160px; padding: 4px 0;
+    background: var(--white); border: 1px solid rgba(61,74,46,.2); border-radius: 6px;
+    box-shadow: 0 12px 32px rgba(28,28,26,.18);
+  }
+  .settings__menu[hidden] { display: none; }
+  .settings__item {
+    display: block; width: 100%; padding: 10px 16px; border: 0; background: none; text-align: left; cursor: pointer;
+    color: var(--charcoal); font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+  }
+  .settings__item:hover, .settings__item:focus-visible { background: rgba(61,74,46,.06); color: var(--olive); }
+  .settings__toggle:focus-visible, .settings__item:focus-visible { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+  @media (pointer: coarse) { .settings__item { min-height: 44px; } }
   /* Paid unlock CTA — lives in the "Interested in more?" sign-up screen.
      Burnt amber (#B0761E) reads as "premium unlock" and stays distinct from
      the olive free-newsletter button. */

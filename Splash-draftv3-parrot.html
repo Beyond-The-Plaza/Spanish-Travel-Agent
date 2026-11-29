@@ -37,6 +37,17 @@
   <div class="page-header__right">
     <div class="page-label">Spanish course · Curated guide & workbook for the Modern Traveller</div>
   </div>
+  <!-- Settings menu (wired up in js/app.js). -->
+  <div class="settings">
+    <button class="settings__toggle" id="settings-toggle" type="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 000-1.88l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.6-.22l-2.39.96a7.03 7.03 0 00-1.63-.94l-.36-2.54A.5.5 0 0013.9 2.5h-3.8a.5.5 0 00-.49.42l-.36 2.54c-.59.24-1.13.55-1.63.94l-2.39-.96a.5.5 0 00-.6.22L2.71 8.98a.5.5 0 00.12.64l2.03 1.58a7.07 7.07 0 000 1.88l-2.03 1.58a.5.5 0 00-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.39 1.04.7 1.63.94l.36 2.54c.04.24.25.42.49.42h3.8c.24 0 .45-.18.49-.42l.36-2.54c.59-.24 1.13-.55 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1112 8.5a3.5 3.5 0 010 7z"/></svg>
+    </button>
+    <div class="settings__menu" id="settings-menu" role="menu" hidden>
+      <!-- Text switches between "Log in" and "Account" (js/course-access.js). -->
+      <button class="settings__item" type="button" role="menuitem" data-account-link data-settings="account">Log in</button>
+      <button class="settings__item" type="button" role="menuitem" data-settings="tweaks">Tweaks</button>
+    </div>
+  </div>
 </div>
 
 <div class="switcher" id="switcher"></div>

@@ -6,8 +6,14 @@ function useTweaks(defaults) {
   return [tweaks, setTweak];
 }
 
+/* Opened from "Tweaks" in the header's settings menu (js/app.js), which sends btp:toggle-tweaks. */
 function TweaksPanel({ children }) {
   const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    const toggle = () => setOpen(o => !o);
+    window.addEventListener('btp:toggle-tweaks', toggle);
+    return () => window.removeEventListener('btp:toggle-tweaks', toggle);
+  }, []);
 
   const panelStyle = {
     position: 'fixed', bottom: '1.5rem', right: '1.5rem', zIndex: 9999,
@@ -50,35 +56,16 @@ function TweaksPanel({ children }) {
     gap: '14px',
   };
 
-  const toggleBtnStyle = {
-    background: '#3D4A2E',
-    color: 'rgba(255,255,255,.72)',
-    border: 'none',
-    borderRadius: '4px',
-    padding: '7px 14px',
-    fontSize: '9px',
-    letterSpacing: '.12em',
-    textTransform: 'uppercase',
-    cursor: 'pointer',
-    fontFamily: "'DM Mono', monospace",
-    display: 'block',
-    marginLeft: 'auto',
-  };
-
+  if (!open) return null;
   return (
     <div style={panelStyle}>
-      {open && (
-        <div style={drawerStyle}>
-          <div style={headerStyle}>
-            <span>Tweaks</span>
-            <button style={closeBtnStyle} onClick={() => setOpen(false)}>✕</button>
-          </div>
-          <div style={bodyStyle}>{children}</div>
+      <div style={{ ...drawerStyle, marginBottom: 0 }}>
+        <div style={headerStyle}>
+          <span>Tweaks</span>
+          <button style={closeBtnStyle} aria-label="Close tweaks" onClick={() => setOpen(false)}>✕</button>
         </div>
-      )}
-      <button style={toggleBtnStyle} onClick={() => setOpen(o => !o)}>
-        {open ? 'Close' : 'Tweaks'}
-      </button>
+        <div style={bodyStyle}>{children}</div>
+      </div>
     </div>
   );
 }

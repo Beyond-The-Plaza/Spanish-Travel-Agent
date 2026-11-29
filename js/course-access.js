@@ -19,9 +19,25 @@
   /* Re-checks access and announces it, so the page can update (e.g. switcher padlocks). */
   async function refreshEntitlement() {
     await loadEntitlement();
+    updateAccountLink();
     window.dispatchEvent(new CustomEvent('btp:entitlement', { detail: entitlement }));
     return entitlement;
   }
+
+  /* The header link reads "Log in" or "Account" depending on whether someone is signed in. */
+  function updateAccountLink() {
+    document.querySelectorAll('[data-account-link]').forEach((link) => {
+      link.textContent = entitlement.signedIn ? 'Account' : 'Log in';
+    });
+  }
+
+  /* This script loads in <head>, so anything that touches the page waits for <body>. */
+  function whenPageReady(run) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
+    else run();
+  }
+
+  const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   async function loadEntitlement() {
     // Supabase settings missing = a real configuration problem. The supabase-js script simply
@@ -36,29 +52,49 @@
       return entitlement = { loaded: true, paid: false, unavailable: true };
     }
     if (!session) return entitlement = { loaded: true, paid: false, signedIn: false };
+    // has_password is stored on the account when they choose a password in the account pop-up.
+    const account = { signedIn: true, email: session.user.email, hasPassword: Boolean(session.user.user_metadata?.has_password) };
     let response;
     try {
       response = await fetch('/.netlify/functions/access-status', {
         headers: { Authorization: `Bearer ${session.access_token}` }
       });
     } catch (error) {
-      return entitlement = { loaded: true, paid: false, signedIn: true, unavailable: true };
+      return entitlement = { loaded: true, paid: false, ...account, unavailable: true };
     }
-    if (response.status >= 500) return entitlement = { loaded: true, paid: false, signedIn: true, unavailable: true };
-    if (!response.ok) return entitlement = { loaded: true, paid: false, signedIn: true };
+    if (response.status >= 500) return entitlement = { loaded: true, paid: false, ...account, unavailable: true };
+    if (!response.ok) return entitlement = { loaded: true, paid: false, ...account };
     const data = await response.json();
     if (data.paid && data.user) rememberUser(data.user.id);
-    return entitlement = { loaded: true, paid: Boolean(data.paid), signedIn: true, user: data.user };
+    return entitlement = { loaded: true, paid: Boolean(data.paid), ...account, user: data.user };
   }
 
-  async function sendMagicLink(email) {
-    const supabase = getClient();
-    if (!supabase) throw new Error('Course accounts have not been configured yet.');
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin + window.location.pathname }
-    });
-    if (error) throw error;
+  /* What each pop-up form does when submitted. The returned text is shown under the form. */
+  const FORM_ACTIONS = {
+    async login({ email, password }) {
+      const { error } = await getClient().auth.signInWithPassword({ email, password });
+      if (error) throw new Error(error.status === 400 ? 'That email and password don’t match. Forgot your password? Use the link below.' : error.message);
+      await refreshEntitlement();
+      showPaywall();
+    },
+    // Also how a buyer who never chose a password gets one: the email link lets them set it.
+    async forgot({ email }) {
+      const { error } = await getClient().auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+      if (error) throw error;
+      return 'Check your inbox for a link to set your password.';
+    },
+    async password({ password }) {
+      const { error } = await getClient().auth.updateUser({ password, data: { has_password: true } });
+      if (error) throw error;
+      await refreshEntitlement();
+      return 'Password saved. Next time, log in with your email and password.';
+    }
+  };
+
+  const PASSWORD_FIELD = `<label for="course-password">Password</label><input id="course-password" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters">`;
+
+  function passwordForm(button) {
+    return `<form data-course-form="password">${PASSWORD_FIELD}<button class="course-access__primary" type="submit">${button}</button></form>`;
   }
 
   /* Signed-in members buy against their account; anyone else checks out as a guest
@@ -97,23 +133,36 @@
       const action = event.target.closest('[data-course-action]')?.dataset.courseAction;
       if (action === 'close') return modal.remove();
       if (action === 'login') { event.preventDefault(); return showLogin(); }
+      if (action === 'forgot') { event.preventDefault(); return showForgot(); }
+      if (action === 'logout') {
+        await getClient().auth.signOut();
+        // Reload so no paid lesson stays on screen after signing out.
+        return window.location.reload();
+      }
       if (action !== 'checkout') return;
       try { message.textContent = 'Opening secure checkout…'; await startCheckout(); } catch (error) { message.textContent = error.message; }
     });
     const form = modal.querySelector('form');
     if (form) form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      message.textContent = '';
       try {
-        await sendMagicLink(form.querySelector('input').value);
-        message.textContent = 'Check your inbox for your sign-in link.';
+        message.textContent = (await FORM_ACTIONS[form.dataset.courseForm](Object.fromEntries(new FormData(form)))) || '';
       } catch (error) { message.textContent = error.message; }
+      finally { submit.disabled = false; }
     });
     return modal;
   }
 
   async function showPaywall() {
     if (!entitlement.loaded) await refreshEntitlement();
-    if (entitlement.paid) return openModal('You’re in', '<p>You have full access to every module.</p>');
+    if (entitlement.paid) {
+      // A guest buyer arrives signed in but without a password; this is the moment to set one.
+      const setPassword = entitlement.hasPassword ? '' : `<p>Set a password so you can log in on any device.</p>${passwordForm('Save password')}`;
+      return openModal('You’re in', `<p>You have full access to every module.</p>${setPassword}`);
+    }
     // Can't tell whether they've paid, so never offer a purchase here.
     if (entitlement.unavailable) return openModal('Temporarily unavailable', '<p>We can’t reach the course service right now. Please try again shortly.</p>');
     const login = entitlement.signedIn ? '' : '<p class="course-access__alt">Already bought it? <a href="#" data-course-action="login">Log in</a></p>';
@@ -121,11 +170,29 @@
       <button class="course-access__primary" data-course-action="checkout">Unlock full course</button>${login}`);
   }
 
-  async function showLogin(intro = 'Enter the email you used at checkout and we’ll send you a secure sign-in link.') {
+  async function showLogin(intro = 'Log in with the email you used at checkout.') {
     if (!entitlement.loaded) await refreshEntitlement();
-    if (entitlement.signedIn) return showPaywall();
+    if (entitlement.signedIn) return showAccount();
     openModal('Log in', `<p>${intro}</p>
-      <form><label for="course-email">Email address</label><input id="course-email" type="email" required placeholder="you@example.com"><button class="course-access__primary" type="submit">Send sign-in link</button></form>`);
+      <form data-course-form="login"><label for="course-email">Email address</label><input id="course-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        <label for="course-password">Password</label><input id="course-password" name="password" type="password" required autocomplete="current-password">
+        <button class="course-access__primary" type="submit">Log in</button></form>
+      <p class="course-access__alt"><a href="#" data-course-action="forgot">Forgot your password, or never set one?</a></p>`);
+  }
+
+  function showForgot(intro = 'Enter the email you used at checkout and we’ll send you a link to set your password.') {
+    openModal('Set your password', `<p>${intro}</p>
+      <form data-course-form="forgot"><label for="course-email">Email address</label><input id="course-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com"><button class="course-access__primary" type="submit">Email me a link</button></form>
+      <p class="course-access__alt"><a href="#" data-course-action="login">Back to log in</a></p>`);
+  }
+
+  async function showAccount() {
+    if (!entitlement.loaded) await refreshEntitlement();
+    if (!entitlement.signedIn) return showLogin();
+    const access = entitlement.paid ? 'You have full access to the course.' : 'This account hasn’t bought the course yet.';
+    openModal('Your account', `<p>Signed in as <strong>${escapeHtml(entitlement.email || '')}</strong>. ${access}</p>
+      ${passwordForm(entitlement.hasPassword ? 'Change password' : 'Set a password')}
+      <p class="course-access__alt"><a href="#" data-course-action="logout">Log out</a></p>`);
   }
 
   /* Swaps the paid checkout session for a one-time sign-in token, so a guest buyer
@@ -168,8 +235,8 @@
     await refreshEntitlement();
     if (!entitlement.signedIn && checkoutSessionId) {
       const signIn = await signInAfterCheckout(checkoutSessionId);
-      if (signIn === 'pending') return showLogin('Your payment is still processing. Once it completes, log in with the email you used at checkout.');
-      if (signIn === 'failed') return showLogin('Your payment went through. Log in with the email you used at checkout to start learning.');
+      if (signIn === 'pending') return showForgot('Your payment is still processing. Once it completes, enter the email you used at checkout and we’ll send you a link to set your password.');
+      if (signIn === 'failed') return showForgot('Your payment went through. Enter the email you used at checkout and we’ll send you a link to set your password and start learning.');
     }
     for (let attempt = 0; attempt < CHECKOUT_POLL_ATTEMPTS; attempt += 1) {
       await refreshEntitlement();
@@ -258,16 +325,17 @@
     try { await withStore('readwrite', (store) => store.clear()); } catch (error) { /* nothing to clear */ }
   }
 
-  window.courseAccess = { refreshEntitlement, showPaywall, showLogin, startCheckout, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
+  window.courseAccess = { refreshEntitlement, showPaywall, showLogin, showAccount, startCheckout, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
   if (configured()) {
     getClient().auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') { forgetUser(); clearLessonCache(); }
       // Deferred: supabase-js holds its auth lock during this callback, so awaiting getSession() here can deadlock.
       setTimeout(refreshEntitlement, 0);
+      // They followed a "set your password" email link and are now signed in.
+      if (event === 'PASSWORD_RECOVERY') whenPageReady(() => openModal('Set your password', `<p>Choose a password for your account.</p>${passwordForm('Save password')}`));
     });
     refreshEntitlement();
-    // This script loads in <head>; the return modal needs <body> to exist first.
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', handleCheckoutReturn, { once: true });
-    else handleCheckoutReturn();
+    whenPageReady(updateAccountLink);
+    whenPageReady(handleCheckoutReturn);
   }
 }());
