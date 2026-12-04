@@ -57,9 +57,10 @@ function TweaksPanel({ children }) {
   };
 
   if (!open) return null;
+  // The class names let styles/main.css turn the panel into a bottom sheet on phones.
   return (
-    <div style={panelStyle}>
-      <div style={{ ...drawerStyle, marginBottom: 0 }}>
+    <div className="tweaks-panel" style={panelStyle}>
+      <div className="tweaks-panel__drawer" style={{ ...drawerStyle, marginBottom: 0 }}>
         <div style={headerStyle}>
           <span>Tweaks</span>
           <button style={closeBtnStyle} aria-label="Close tweaks" onClick={() => setOpen(false)}>✕</button>

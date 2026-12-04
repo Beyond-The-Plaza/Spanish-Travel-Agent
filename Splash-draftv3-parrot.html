@@ -179,6 +179,9 @@ const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
 function SpanishTweaks() {
   const [tweaks, setTweak] = useTweaks(TWEAK_DEFAULTS);
 
+  /* Colors and Typography tweaks are hidden for now. Uncomment these effects together with
+     the "Colors" and "Typography" sections below to bring them back. While hidden, the
+     colours and font come from styles/main.css alone.
   React.useEffect(() => {
     document.documentElement.style.setProperty('--terracotta', tweaks.accentColor);
     document.documentElement.style.setProperty('--terra-light', tweaks.accentColor + 'CC');
@@ -193,6 +196,7 @@ function SpanishTweaks() {
   React.useEffect(() => {
     document.documentElement.style.setProperty('--font-body', "'" + tweaks.bodyFont + "', sans-serif");
   }, [tweaks.bodyFont]);
+  */
 
   React.useEffect(() => {
     document.querySelectorAll('.culture-block').forEach(el => {
@@ -209,6 +213,7 @@ function SpanishTweaks() {
 
   return (
     <TweaksPanel>
+      {/* Hidden for now (see the commented-out effects above).
       <TweakSection title="Colors">
         <TweakColor
           label="Accent (terracotta)"
@@ -229,6 +234,7 @@ function SpanishTweaks() {
           onChange={v => setTweak('bodyFont', v)}
         />
       </TweakSection>
+      */}
       <TweakSection title="Layout">
         <TweakSlider
           label="Slide max width"

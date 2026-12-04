@@ -69,6 +69,15 @@
   .settings__item:hover, .settings__item:focus-visible { background: rgba(61,74,46,.06); color: var(--olive); }
   .settings__toggle:focus-visible, .settings__item:focus-visible { outline: 2px solid var(--terracotta); outline-offset: 2px; }
   @media (pointer: coarse) { .settings__item { min-height: 44px; } }
+
+  /* Tweaks panel (tweaks-panel.jsx, opened from the settings menu). Its look is inline styles;
+     these rules (hence !important) keep it on screen: it scrolls when the screen is short, and
+     on a phone it becomes a sheet across the bottom, clear of the browser's toolbar. */
+  .tweaks-panel__drawer { max-height: calc(100dvh - 3rem); overflow-y: auto !important; }
+  @media (max-width: 600px) {
+    .tweaks-panel { left: .75rem !important; right: .75rem !important; bottom: calc(.75rem + env(safe-area-inset-bottom)) !important; }
+    .tweaks-panel__drawer { width: auto !important; max-height: 70dvh; }
+  }
   /* Paid unlock CTA — lives in the "Interested in more?" sign-up screen.
      Burnt amber (#B0761E) reads as "premium unlock" and stays distinct from
      the olive free-newsletter button. */
