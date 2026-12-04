@@ -37,6 +37,11 @@
     else run();
   }
 
+  /* Running as the installed app (home-screen / desktop app) rather than in a browser tab. */
+  function isInstalledApp() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
   const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   async function loadEntitlement() {
@@ -79,7 +84,9 @@
     },
     // Also how a buyer who never chose a password gets one: the email link lets them set it.
     async forgot({ email }) {
-      const { error } = await getClient().auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+      // Always the course page: on iPhone the email link opens in Safari, not the app, and
+      // app.html sends browser visitors to the homepage, which would lose the reset link.
+      const { error } = await getClient().auth.resetPasswordForEmail(email, { redirectTo: new URL('Splash-draftv3-parrot.html', window.location.href).href });
       if (error) throw error;
       return 'Check your inbox for a link to set your password.';
     },
@@ -136,7 +143,9 @@
       if (action === 'forgot') { event.preventDefault(); return showForgot(); }
       if (action === 'logout') {
         await getClient().auth.signOut();
-        // Reload so no paid lesson stays on screen after signing out.
+        // Reload so no paid lesson stays on screen after signing out. In the installed app,
+        // go back to its home screen, which asks them to log in (the app has no free preview).
+        if (isInstalledApp()) return window.location.assign('app.html');
         return window.location.reload();
       }
       if (action !== 'checkout') return;

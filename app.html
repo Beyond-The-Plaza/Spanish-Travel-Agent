@@ -14,7 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="Beyond the Plaza">
 
 <!--
-  App home screen — shown ONLY when launched as an installed PWA.
+  App home screen — shown ONLY when launched as an installed PWA. Buyers only:
+  anyone else gets a log-in / unlock screen instead of the course (script at the bottom).
   In a normal browser it immediately redirects to the marketing site, so
   web visitors never see this page. Add ?preview to the URL to view it in a
   browser for development (e.g. app.html?preview).
@@ -41,6 +42,12 @@
   })();
 </script>
 
+<!-- The app is for buyers only: these power the log-in / paywall gate below. -->
+<link rel="stylesheet" href="styles/course-access.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/course-config.js"></script>
+<script src="js/course-access.js"></script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -52,6 +59,7 @@
     --olive:      #3D4A2E;
     --gold:       #C9A84C;
     --white:      #FFFFFF;
+    --muted:      #7A7068;   /* used by the log-in pop-up (styles/course-access.css) */
     --font-display: 'Playfair Display', Georgia, serif;
     --font-body:    'DM Sans', sans-serif;
     --font-mono:    'DM Mono', monospace;
@@ -172,6 +180,15 @@
     max-height: 34vh; overflow-y: auto; padding-right: 2px;
   }
 
+  /* Shown instead of the course to anyone not logged in as a buyer. */
+  .gate-text { color: rgba(255,255,255,.7); font-size: 15px; line-height: 1.5; margin-bottom: 1.75rem; }
+  .gate-alt {
+    margin-top: 1rem; align-self: center; border: 0; background: none; cursor: pointer;
+    color: rgba(255,255,255,.7); font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em;
+    text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .home[hidden] { display: none; }
+
   .home-foot {
     position: relative; z-index: 1;
     text-align: center;
@@ -184,7 +201,25 @@
 </head>
 <body>
 
-  <div class="home">
+  <!-- Gate: anyone not logged in as a buyer sees this instead of the course.
+       Filled in by the script at the bottom. -->
+  <div class="home" id="app-gate" hidden>
+    <span class="track-pill">Course members</span>
+    <h1 class="home-title">Beyond<br>the Plaza</h1>
+    <p class="gate-text" id="gate-text"></p>
+    <button class="enter-btn" type="button" id="gate-primary"></button>
+    <button class="gate-alt" type="button" id="gate-secondary"></button>
+  </div>
+
+  <!-- Shown while access is checked; buyers then go straight to the course page. -->
+  <div class="home" id="app-loading">
+    <h1 class="home-title">Beyond<br>the Plaza</h1>
+    <div class="home-tagline">Opening your course…</div>
+  </div>
+
+  <!-- Old app home screen (module list), replaced by going straight to the course page.
+       Kept for reference; uncomment to bring it back.
+  <div class="home" id="app-home" hidden>
     <span class="track-pill">Spanish · A1 → C1</span>
     <h1 class="home-title">Beyond<br>the Plaza</h1>
     <div class="home-tagline">Spanish for the modern traveller</div>
@@ -255,9 +290,51 @@
       </details>
     </div>
   </div>
+  -->
 
   <div class="home-foot">Beyond the Plaza · Course app</div>
 
+  <script>
+  /* Buyers go straight to the course page. Everyone else sees the gate: log in if signed out,
+     the paywall if signed in without buying. If access can't be checked (offline, service
+     down), they go to the course too: lessons are still protected by the server and the
+     per-user cache. */
+  (function () {
+    const COURSE = 'Splash-draftv3-parrot.html';
+    const loading = document.getElementById('app-loading');
+    const gate = document.getElementById('app-gate');
+    const text = document.getElementById('gate-text');
+    const primary = document.getElementById('gate-primary');
+    const secondary = document.getElementById('gate-secondary');
+    let loginOffered = false;
+
+    function show(access) {
+      if (!access || !access.loaded) return;
+      if (access.paid || access.unavailable) { location.replace(COURSE); return; }
+      loading.hidden = true;
+      gate.hidden = false;
+      if (!access.signedIn) {
+        text.textContent = 'Log in with the email you used at checkout to open your course.';
+        primary.textContent = 'Log in';
+        primary.onclick = () => courseAccess.showLogin();
+        secondary.textContent = 'New here? Unlock the course';
+        secondary.onclick = () => courseAccess.showPaywall();
+        // Open the log-in pop-up straight away, once.
+        if (!loginOffered) { loginOffered = true; courseAccess.showLogin(); }
+      } else {
+        text.textContent = 'This account hasn’t unlocked the course yet. The app is for course members.';
+        primary.textContent = 'Unlock full course';
+        primary.onclick = () => courseAccess.showPaywall();
+        secondary.textContent = 'Use a different account';
+        secondary.onclick = () => courseAccess.showAccount();
+      }
+    }
+
+    if (!window.courseAccess) { location.replace(COURSE); return; }   // script didn't load: don't leave them stuck here
+    window.addEventListener('btp:entitlement', (event) => show(event.detail));
+    courseAccess.refreshEntitlement().then(show);
+  })();
+  </script>
   <script src="js/register-sw.js" defer></script>
 </body>
 </html>
