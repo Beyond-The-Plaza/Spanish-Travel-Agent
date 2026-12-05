@@ -129,6 +129,9 @@
             mask-composite: intersect;
   }
   .face--back .stain__img { opacity: .45; }
+  /* Fade the painting out while the card turns: its filter renders badly mid-turn. */
+  .stain { transition: height .3s ease, opacity .12s ease; }
+  .card.is-turning .stain { opacity: 0; }
   .card[data-band="A1"] { --lvl: var(--a1); --lvl-pale: var(--a1-pale); }
   .card[data-band="A2"] { --lvl: var(--a2); --lvl-pale: var(--a2-pale); }
   .card[data-band="B1"] { --lvl: var(--b1); --lvl-pale: var(--b1-pale); }
@@ -465,6 +468,7 @@ async function flip() {
   if (reduceMotion.matches || !inner.animate) { setFlipped(card, toBack); return; }
 
   flipping = true;
+  card.classList.add('is-turning');
   const dir = toBack ? 1 : -1;
   const pose = (deg, lift, tilt) =>
     `perspective(1100px) translateY(${-lift}px) rotateY(${deg * dir}deg) rotateZ(${tilt * dir}deg) scale(${1 + lift / 300})`;
@@ -486,7 +490,7 @@ async function flip() {
       shade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished
     ]);
   } catch { setFlipped(card, toBack); }   // the card was replaced mid-flip
-  finally { flipping = false; }
+  finally { flipping = false; card.classList.remove('is-turning'); }
 }
 
 $('prev').addEventListener('click', () => go(-1));
