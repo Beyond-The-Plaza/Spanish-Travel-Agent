@@ -102,6 +102,12 @@
     box-shadow: 0 18px 40px rgba(28,28,26,.16); border-top: 8px solid var(--lvl);
   }
   .face--back { transform: rotateY(180deg); background: var(--cream); }
+  /* iOS Safari ignores backface-visibility for the scrolling body and the filtered/blended stain
+     (they get their own layers), so the turned-away face showed through mirrored. Hide it outright,
+     switching at the flip's midpoint (half of .card__inner's .5s) so the turn still looks right. */
+  .face { transition: visibility 0s linear .25s; }
+  .card.is-flipped .face--front,
+  .card:not(.is-flipped) .face--back { visibility: hidden; }
   /* The text scrolls; the watercolour stain below it stays put at the bottom of the card. */
   .face__body { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 1.25rem 6rem; }
 
