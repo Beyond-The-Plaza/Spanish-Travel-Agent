@@ -93,15 +93,20 @@
   /* The card stage: one card, flips to show phrases on the back. */
   .stage { flex: 1; min-height: 0; position: relative; perspective: 1400px; touch-action: pan-y; }
   .card { position: absolute; inset: 0; }
-  .card__inner { position: relative; width: 100%; height: 100%; transition: transform .5s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; }
-  .card.is-flipped .card__inner { transform: rotateY(180deg); }
+  /* No real 3D: iOS Safari leaks the turned-away face through (scroll and filter layers ignore
+     backface-visibility). Only one face is ever shown; flip() turns the card edge-on, swaps faces
+     out of sight, then turns it back, like turning over a paper card. */
+  .card__inner { position: relative; width: 100%; height: 100%; transform-origin: 50% 50%; will-change: transform; }
+  .card.is-flipped .face--front,
+  .card:not(.is-flipped) .face--back { visibility: hidden; }
+  /* Shading that darkens the paper as it turns away from the light. */
+  .card__shade { position: absolute; inset: 0; z-index: 2; border-radius: 18px; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgba(28,28,26,.28), rgba(28,28,26,.06)); }
   .face {
     position: absolute; inset: 0; overflow: hidden;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
     background: var(--white); border-radius: 18px;
     box-shadow: 0 18px 40px rgba(28,28,26,.16); border-top: 8px solid var(--lvl);
   }
-  .face--back { transform: rotateY(180deg); background: var(--cream); }
+  .face--back { background: var(--cream); }
   /* The text scrolls; the watercolour stain below it stays put at the bottom of the card. */
   .face__body { position: absolute; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 1.25rem 6rem; }
 
@@ -124,6 +129,9 @@
             mask-composite: intersect;
   }
   .face--back .stain__img { opacity: .45; }
+  /* Fade the painting out while the card turns: its filter renders badly mid-turn. */
+  .stain { transition: height .3s ease, opacity .12s ease; }
+  .card.is-turning .stain { opacity: 0; }
   .card[data-band="A1"] { --lvl: var(--a1); --lvl-pale: var(--a1-pale); }
   .card[data-band="A2"] { --lvl: var(--a2); --lvl-pale: var(--a2-pale); }
   .card[data-band="B1"] { --lvl: var(--b1); --lvl-pale: var(--b1-pale); }
@@ -367,6 +375,7 @@ function cardHtml(card) {
   const stain = stainHtml(card);
   return `
     <div class="card__inner">
+      <div class="card__shade" aria-hidden="true"></div>
       <section class="face face--front" aria-label="Card">
         ${stain}
         <div class="face__body">
@@ -440,11 +449,48 @@ function go(step) {
   render(step > 0 ? 'right' : 'left');
 }
 
-function flip() {
+/* Turn the card over like paper: lift and turn it edge-on, swap faces while it is out of sight,
+   then lay it back down. Flipping back turns the other way, as your hand would. */
+let flipping = false;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function setFlipped(card, flipped) {
+  card.classList.toggle('is-flipped', flipped);
+  $('flip').textContent = flipped ? 'Back' : 'Flip';
+}
+
+async function flip() {
   const card = $('stage').querySelector('.card');
-  if (!card) return;
-  card.classList.toggle('is-flipped');
-  $('flip').textContent = card.classList.contains('is-flipped') ? 'Back' : 'Flip';
+  if (!card || flipping) return;
+  const toBack = !card.classList.contains('is-flipped');
+  const inner = card.querySelector('.card__inner');
+  const shade = card.querySelector('.card__shade');
+  if (reduceMotion.matches || !inner.animate) { setFlipped(card, toBack); return; }
+
+  flipping = true;
+  card.classList.add('is-turning');
+  const dir = toBack ? 1 : -1;
+  const pose = (deg, lift, tilt) =>
+    `perspective(1100px) translateY(${-lift}px) rotateY(${deg * dir}deg) rotateZ(${tilt * dir}deg) scale(${1 + lift / 300})`;
+  try {
+    // Pick it up and turn it away (speeds up as it turns, like a real card).
+    await Promise.all([
+      inner.animate([{ transform: pose(0, 0, 0) }, { transform: pose(90, 14, -1.5) }],
+        { duration: 200, easing: 'cubic-bezier(.45,0,.9,.6)' }).finished,
+      shade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in' }).finished
+    ]);
+    setFlipped(card, toBack);
+    // Bring the other side round and settle it back down, with a touch of overshoot.
+    await Promise.all([
+      inner.animate([
+        { transform: pose(-90, 14, -1.5) },
+        { transform: pose(4, 2, 0.3), offset: 0.75 },
+        { transform: pose(0, 0, 0) }
+      ], { duration: 340, easing: 'cubic-bezier(.15,.6,.35,1)' }).finished,
+      shade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished
+    ]);
+  } catch { setFlipped(card, toBack); }   // the card was replaced mid-flip
+  finally { flipping = false; card.classList.remove('is-turning'); }
 }
 
 $('prev').addEventListener('click', () => go(-1));
