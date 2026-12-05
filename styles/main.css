@@ -123,6 +123,7 @@
   .sw-trigger__dot[data-track="beginner"]     { background: #5FD1AE; }
   .sw-trigger__dot[data-track="intermediate"] { background: #A9A3F0; }
   .sw-trigger__dot[data-track="advanced"]     { background: #F0A58A; }
+  .sw-trigger__dot[data-track="la plaza"]     { background: var(--gold); }
   .sw-trigger__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sw-trigger__caret { flex-shrink: 0; font-size: 11px; transition: transform .15s; }
   .sw-trigger[aria-expanded="true"] .sw-trigger__caret { transform: rotate(180deg); }
@@ -144,6 +145,9 @@
   .sw-group[data-track="beginner"],     .sw-item[data-track="beginner"]     { --trk-50: var(--teal-50); --trk-600: var(--teal-600); --trk-800: var(--teal-800); }
   .sw-group[data-track="intermediate"], .sw-item[data-track="intermediate"] { --trk-50: var(--pur-50);  --trk-600: var(--pur-600);  --trk-800: var(--pur-800); }
   .sw-group[data-track="advanced"],     .sw-item[data-track="advanced"]     { --trk-50: var(--cor-50);  --trk-600: var(--cor-600);  --trk-800: var(--cor-800); }
+  /* La Plaza (Conversation Mode): brand gold, and the brand icon instead of the dot. */
+  .sw-group[data-track="la plaza"],     .sw-item[data-track="la plaza"]     { --trk-50: #FBF4DE; --trk-600: var(--gold); --trk-800: #6E5414; }
+  .sw-group[data-track="la plaza"]::before { width: 14px; height: 14px; border-radius: 3px; background: url('../assets/favicon.svg') center / cover no-repeat; }
   .sw-group {
     display: flex; align-items: center; gap: 7px; margin: 8px 10px 4px; padding: 6px 10px; border-radius: 6px;
     background: var(--trk-50); color: var(--trk-800); border: 1px solid var(--trk-600);
@@ -304,6 +308,26 @@
   .coming-soon__label { font-family: var(--font-mono); font-size: 8px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
   .coming-soon__text { font-family: var(--font-display); font-style: italic; font-size: clamp(13px,1.6vw,15px); line-height: 1.45; color: var(--charcoal); }
   /* "soon" tag after the level in the module switcher's list, where paid modules show a padlock. */
+  /* Conversation Mode's slide (js/app.js › plazaSlideHtml): the plaza sketch, a culture note, the way into the cards. */
+  .plaza-sketch { margin: 0 0 .9rem; }
+  .plaza-sketch img { display: block; width: 100%; height: auto; max-height: 230px; object-fit: contain; }
+  .plaza-sketch figcaption { margin-top: .3rem; text-align: center; font-family: var(--font-mono); font-size: 8px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .plaza-text { font-size: 13px; line-height: 1.55; color: var(--charcoal); margin-top: .75rem; }
+  .plaza-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: .9rem; }
+  /* "Open the cards" sits right under the sketch, styled like the homepage's "Get the app" pill. */
+  .plaza-cta-row { display: flex; flex-direction: column; align-items: center; gap: .55rem; margin-bottom: 1.1rem; }
+  .plaza-cta {
+    display: inline-block; text-decoration: none;
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+    background: linear-gradient(135deg, #5A6B44 0%, var(--olive) 100%); color: var(--white);
+    padding: 15px 30px; border-radius: 999px;
+    box-shadow: 0 8px 22px rgba(61,74,46,.32), inset 0 1px 0 rgba(255,255,255,.14);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .plaza-cta:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(61,74,46,.4), inset 0 1px 0 rgba(255,255,255,.14); }
+  .plaza-cta:active { transform: translateY(0); box-shadow: 0 5px 14px rgba(61,74,46,.3); }
+  .plaza-cta:focus-visible { outline: 2px solid var(--terracotta); outline-offset: 3px; }
+  .plaza-meta { font-family: var(--font-mono); font-size: 8px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .sw-item.is-soon .sw-item__level::after { content: 'soon'; margin-left: .45em; padding: 1px 5px; border-radius: 2px; background: var(--gold-pale); color: var(--olive); }
   .drill-block { background: var(--gold-pale); border: 1px solid rgba(201,168,76,.38); border-radius: 4px; padding: .75rem .9rem; }
   .drill-label { font-family: var(--font-mono); font-size: 8px; letter-spacing: .15em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }

@@ -87,7 +87,10 @@ async function courseUserForSession(session) {
   const email = session.customer_details?.email;
   if (!email) throw new Error('Checkout session has no customer email.');
   const existing = await userIdForEmail(email);
-  if (existing) return { id: existing, email, guest: true };
+  if (existing) {
+    await claimUnconfirmedAccount(existing);
+    return { id: existing, email, guest: true };
+  }
   const created = await supabase('/auth/v1/admin/users', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -98,6 +101,23 @@ async function courseUserForSession(session) {
   const raced = await userIdForEmail(email);
   if (raced) return { id: raced, email, guest: true };
   throw new Error(`Could not create course account: ${await created.text()}`);
+}
+
+/* Anyone can start a sign-up with any email, so an account that never confirmed its email
+   may have a password set by a stranger. When a guest pays with that email, the payment
+   proves they own it: confirm the email and replace that password with a random one, so
+   only the buyer can get in (they set their own after checkout). */
+async function claimUnconfirmedAccount(userId) {
+  const lookup = await supabase(`/auth/v1/admin/users/${encodeURIComponent(userId)}`);
+  if (!lookup.ok) throw new Error(`Account lookup failed: ${await lookup.text()}`);
+  const user = await lookup.json();
+  if (user.email_confirmed_at) return;
+  const update = await supabase(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email_confirm: true, password: crypto.randomBytes(32).toString('base64url'), user_metadata: { has_password: false } })
+  });
+  if (!update.ok) throw new Error(`Could not secure unconfirmed account: ${await update.text()}`);
 }
 
 async function grantAccess(session, userId) {

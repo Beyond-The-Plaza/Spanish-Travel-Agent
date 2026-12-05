@@ -3,6 +3,8 @@
   const config = window.BTP_COURSE_CONFIG || {};
   let client = null;
   let entitlement = { loaded: false, paid: false };
+  // Read before Supabase consumes (and clears) the sign-in details in the address.
+  const arrivedFromSignupLink = /(^#|&)type=signup(&|$)/.test(window.location.hash);
   const CHECKOUT_POLL_ATTEMPTS = 10;
   const CHECKOUT_POLL_MS = 3000;
 
@@ -90,6 +92,20 @@
       if (error) throw error;
       return 'Check your inbox for a link to set your password.';
     },
+    // Free account first, then they buy while signed in. The email is confirmed by a link
+    // (so nobody can claim someone else's address), which opens the course page signed in.
+    async signup({ name, email, password }) {
+      const { data, error } = await getClient().auth.signUp({
+        email, password,
+        options: { data: { full_name: name, has_password: true }, emailRedirectTo: new URL('Splash-draftv3-parrot.html', window.location.href).href }
+      });
+      if (error) throw error;
+      // Supabase answers an already-confirmed email with an empty identity list instead of an error.
+      if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error('There’s already an account with this email. Log in instead.');
+      if (data.session) { await refreshEntitlement(); return showPaywall(); }   // confirmation switched off in Supabase
+      openModal('Check your email', `<p>We sent a confirmation link to <strong>${escapeHtml(email)}</strong>. Click it to confirm your account, then come back and log in.</p>
+        <button class="course-access__primary" type="button" data-course-action="login">Log in</button>`);
+    },
     async password({ password }) {
       const { error } = await getClient().auth.updateUser({ password, data: { has_password: true } });
       if (error) throw error;
@@ -141,6 +157,7 @@
       if (action === 'close') return modal.remove();
       if (action === 'login') { event.preventDefault(); return showLogin(); }
       if (action === 'forgot') { event.preventDefault(); return showForgot(); }
+      if (action === 'signup') { event.preventDefault(); return showSignup(); }
       if (action === 'logout') {
         await getClient().auth.signOut();
         // Reload so no paid lesson stays on screen after signing out. In the installed app,
@@ -186,8 +203,21 @@
       <form data-course-form="login"><label for="course-email">Email address</label><input id="course-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
         <label for="course-password">Password</label><input id="course-password" name="password" type="password" required autocomplete="current-password">
         <button class="course-access__primary" type="submit">Log in</button></form>
-      <p class="course-access__alt"><a href="#" data-course-action="forgot">Forgot your password, or never set one?</a></p>`);
+      <p class="course-access__alt"><a href="#" data-course-action="forgot">Forgot your password, or never set one?</a></p>
+      <p class="course-access__alt">New here? <a href="#" data-course-action="signup">Sign up</a></p>`);
   }
+
+  async function showSignup() {
+    if (!entitlement.loaded) await refreshEntitlement();
+    if (entitlement.signedIn) return showPaywall();
+    openModal('Sign up', `<p>Create your account, then unlock the course.</p>
+      <form data-course-form="signup"><label for="course-name">Name</label><input id="course-name" name="name" type="text" required autocomplete="name">
+        <label for="course-email">Email address</label><input id="course-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        ${PASSWORD_FIELD}
+        <button class="course-access__primary" type="submit">Create account</button></form>
+      <p class="course-access__alt">Already have an account? <a href="#" data-course-action="login">Log in</a></p>`);
+  }
+
 
   function showForgot(intro = 'Enter the email you used at checkout and we’ll send you a link to set your password.') {
     openModal('Set your password', `<p>${intro}</p>
@@ -334,7 +364,7 @@
     try { await withStore('readwrite', (store) => store.clear()); } catch (error) { /* nothing to clear */ }
   }
 
-  window.courseAccess = { refreshEntitlement, showPaywall, showLogin, showAccount, startCheckout, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
+  window.courseAccess = { refreshEntitlement, showPaywall, showLogin, showSignup, showAccount, startCheckout, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
   if (configured()) {
     getClient().auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') { forgetUser(); clearLessonCache(); }
@@ -346,5 +376,10 @@
     refreshEntitlement();
     whenPageReady(updateAccountLink);
     whenPageReady(handleCheckoutReturn);
+    // Just confirmed their email from the sign-up link: they're signed in, so offer the course.
+    if (arrivedFromSignupLink) whenPageReady(async () => {
+      const access = await refreshEntitlement();
+      if (access.signedIn && !access.paid) showPaywall();
+    });
   }
 }());
