@@ -1,5 +1,11 @@
 /* SOURCE: Splash-draftv3-parrot.html */
 export const modules = [
+  /* Not a module: Conversation Mode, the meetup cards (conversation-cards.html), free for
+     everyone. `code` replaces the "M<n>" label. Its dropdown row and the ‹ › arrows show its
+     slide (the La Plaza sketch + culture note, js/app.js), whose button opens `page`.
+     The course still opens on M0. */
+  { n:"CM", code:"CM", title:"Conversation Mode", track:"La Plaza", level:"A1–B1", access:"free", students:"Pairs · groups · meetups",
+    page:"conversation-cards.html" },
   { n:0, title:"Vocal Roots: Sound like Spanish", track:"Beginner", level:"A1", isM0:true, access:"free", students:"All students" },
   { n:1, title:"Who Are You?", track:"Beginner", level:"A1", isM1:true, access:"free", students:"All students",
     hook:"Spanish has two verbs for 'to be' — and choosing wrong makes you sound completely different.",

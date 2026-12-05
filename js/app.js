@@ -22,7 +22,9 @@ function realPaywallRequested() {
 const DEV_BYPASS = LOCAL_HOST && !realPaywallRequested();
 
 let currentStep = 0;
-let currentIndex = 0;   // module on screen right now; the switcher's prev/next arrows step from here
+// The course opens on M0, which isn't first in the list (Conversation Mode sits above it).
+const START_INDEX = Math.max(0, modules.findIndex(m => m.isM0));
+let currentIndex = START_INDEX;   // module on screen right now; the switcher's prev/next arrows step from here
 let shownModule = null;   // the module render() last put on screen
 const standardContentTemplate = document.getElementById('std-content').innerHTML;
 
@@ -232,6 +234,8 @@ function render(i) {
     }
   } else if (isPaidMulti) {
     setupPaidModule(m);
+  } else if (m.page) {
+    document.getElementById('std-content').innerHTML = plazaSlideHtml(m);
   } else if (m.access === 'soon') {
     document.getElementById('std-content').innerHTML = '<div class="hook-block"><div class="hook-label">Coming soon</div><div class="hook-text">Loading the module outline…</div></div>';
   } else if (m.access === 'paid') {
@@ -251,6 +255,29 @@ function render(i) {
   updateSwitcher(i);   // keep the switcher bar in step with the module on screen
   const pl = document.querySelector('.panel-left');
   pl.style.animation = 'none'; pl.offsetHeight; pl.style.animation = '';
+}
+
+/* Conversation Mode's slide (from its dropdown row or the ‹ › arrows): the plaza sketch, a
+   button into the cards page, and what being at the plaza means. */
+function plazaSlideHtml(m) {
+  return `
+    <figure class="plaza-sketch">
+      <img src="assets/la-plaza-sketch.svg" alt="Sketch of Plaza de España in Sevilla" width="480" height="290">
+      <figcaption>Plaza de España · Sevilla</figcaption>
+    </figure>
+    <div class="plaza-cta-row">
+      <a class="plaza-cta" href="${m.page}">Open the cards →</a>
+      <div class="plaza-meta">Book 1 · ${m.level} · pairs or groups · free</div>
+    </div>
+    <div class="hook-block">
+      <div class="hook-label">La Plaza</div>
+      <div class="hook-text">“Every Spanish-speaking town has a plaza, and that’s where life happens.”</div>
+    </div>
+    <p class="plaza-text">The plaza is the town’s living room. People stop there after work, kids play while parents talk on the benches, and the evening <em>paseo</em> turns strangers into neighbours. Nobody goes to the plaza to be perfect; they go to talk, to ask <em>¿cómo te llamas?</em> and <em>¿de dónde eres?</em>, and to get to know each other.</p>
+    <p class="plaza-text">That’s what Conversation Mode is for. Sit down with someone new, pick a card, and let the language carry you. Every conversation is a stepping stone: the plaza is where you start, and beyond it is everywhere Spanish can take you.</p>
+    <div class="plaza-pills">
+      <span class="vocab-pill">la plaza</span><span class="vocab-pill">el paseo · the evening stroll</span><span class="vocab-pill">platicar / charlar · to chat</span><span class="vocab-pill">conocer gente · to meet people</span>
+    </div>`;
 }
 
 /* Modules not built yet: show the outline, say it's coming soon and offer the
@@ -339,6 +366,7 @@ function openModuleByNumber(n) {
 /* Display names for the groups. The keys are the `track` values in data/modules.js.
    A track that isn't listed falls back to "<track> Trip". */
 const TRIP_NAMES = {
+  'La Plaza': 'La Plaza',   // Conversation Mode (not a trip of modules)
   Beginner: 'Beginner Trip',
   Intermediate: 'Intermediate Trip',
   Advanced: 'Advanced Trip',
@@ -349,6 +377,9 @@ const tripName = (track) => TRIP_NAMES[track] || (track + ' Trip');
 const trackKey = (track) => String(track || '').toLowerCase();
 
 /* Escape text before putting it inside an HTML string, so a title can never inject markup. */
+/* "M3", or an entry's own code ("CM" for Conversation Mode). */
+const modCode = (m) => m.code || ('M' + m.n);
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function buildSwitcher() {
@@ -360,7 +391,7 @@ function buildSwitcher() {
     if (m.track && m.track !== lastTrack) { head = `<div class="sw-group" data-track="${esc(trackKey(m.track))}">${esc(tripName(m.track))}</div>`; lastTrack = m.track; }
     return head +
       `<button type="button" class="sw-item${m.access === 'paid' ? ' is-locked' : ''}${m.access === 'soon' ? ' is-soon' : ''}" data-i="${i}" data-track="${esc(trackKey(m.track))}">` +
-        `<span class="sw-item__num">M${esc(m.n)}</span>` +
+        `<span class="sw-item__num">${esc(modCode(m))}</span>` +
         `<span class="sw-item__title">${esc(m.title)}</span>` +
         `<span class="sw-item__level">${esc(m.level || '')}</span>` +   // paid modules get a padlock after this (styles/course-access.css)
       `</button>`;
@@ -435,7 +466,7 @@ function updateSwitcher(i) {
   // Button text: module number, then title.
   document.querySelector('.sw-trigger__label').innerHTML =
     `<span class="sw-trigger__dot" data-track="${esc(trackKey(m.track))}"></span>` +   // small dot in the trip's colour
-    `<span class="sw-trigger__num">M${esc(m.n)}</span><span class="sw-trigger__title">${esc(m.title)}</span>`;
+    `<span class="sw-trigger__num">${esc(modCode(m))}</span><span class="sw-trigger__title">${esc(m.title)}</span>`;
   // Highlight the current row in the list.
   document.querySelectorAll('.sw-item').forEach((el, j) => {
     el.classList.toggle('active', j === i);
@@ -509,4 +540,4 @@ for (const m of modules) {
   }
 }
 
-render(0);
+render(START_INDEX);
