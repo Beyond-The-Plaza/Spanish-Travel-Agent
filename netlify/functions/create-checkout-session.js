@@ -23,6 +23,8 @@ exports.handler = async (event) => {
       'line_items[0][price]': priceId,
       'line_items[0][quantity]': '1',
       'managed_payments[enabled]': 'true',
+      // Shows an "Add promotion code" field on Stripe's checkout page (codes are made in the Stripe dashboard).
+      allow_promotion_codes: 'true',
       success_url: `${origin}/Splash-draftv3-parrot.html?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/Splash-draftv3-parrot.html?checkout=cancelled`
     });
