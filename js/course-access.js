@@ -187,13 +187,13 @@
     if (entitlement.paid) {
       // A guest buyer arrives signed in but without a password; this is the moment to set one.
       const setPassword = entitlement.hasPassword ? '' : `<p>Set a password so you can log in on any device.</p>${passwordForm('Save password')}`;
-      return openModal('You’re in', `<p>You have full access to every module.</p>${setPassword}`);
+      return openModal('You’re in', `<p>You have lifetime access to Book 1 (Modules 1–6).</p>${setPassword}`);
     }
     // Can't tell whether they've paid, so never offer a purchase here.
     if (entitlement.unavailable) return openModal('Temporarily unavailable', '<p>We can’t reach the course service right now. Please try again shortly.</p>');
     const login = entitlement.signedIn ? '' : '<p class="course-access__alt">Already bought it? <a href="#" data-course-action="login">Log in</a></p>';
-    openModal('Unlock the full course', `<p>Lifetime access to every lesson, with audio and interactive practice.</p>
-      <button class="course-access__primary" data-course-action="checkout">Unlock full course</button>${login}`);
+    openModal('Unlock Book 1', `<p>Lifetime access to Book 1 (Modules 1–6), with audio and interactive practice. One payment, no subscription. Module 1 is free for everyone, so you can try it first.</p>
+      <button class="course-access__primary" data-course-action="checkout">Unlock Book 1</button>${login}`);
   }
 
   async function showLogin(intro = 'Log in with the email you used at checkout.') {
@@ -210,7 +210,7 @@
   async function showSignup() {
     if (!entitlement.loaded) await refreshEntitlement();
     if (entitlement.signedIn) return showPaywall();
-    openModal('Sign up', `<p>Create your account, then unlock the course.</p>
+    openModal('Sign up', `<p>Create your account, then unlock Book 1.</p>
       <form data-course-form="signup"><label for="course-name">Name</label><input id="course-name" name="name" type="text" required autocomplete="name">
         <label for="course-email">Email address</label><input id="course-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
         ${PASSWORD_FIELD}
@@ -228,7 +228,7 @@
   async function showAccount() {
     if (!entitlement.loaded) await refreshEntitlement();
     if (!entitlement.signedIn) return showLogin();
-    const access = entitlement.paid ? 'You have full access to the course.' : 'This account hasn’t bought the course yet.';
+    const access = entitlement.paid ? 'You have full access to Book 1.' : 'This account hasn’t unlocked Book 1 yet.';
     openModal('Your account', `<p>Signed in as <strong>${escapeHtml(entitlement.email || '')}</strong>. ${access}</p>
       ${passwordForm(entitlement.hasPassword ? 'Change password' : 'Set a password')}
       <p class="course-access__alt"><a href="#" data-course-action="logout">Log out</a></p>`);
