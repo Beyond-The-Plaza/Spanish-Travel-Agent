@@ -1,4 +1,4 @@
-const { json, unavailable, required, authenticatedUser, hasCourseAccess } = require('./_course');
+const { json, unavailable, required, authenticatedUser, PRODUCTS, DEFAULT_PRODUCT, ownedProducts, unlocksBook } = require('./_course');
 
 // Managed Payments (Stripe handles sales tax/VAT, fraud and order support) needs this preview version or later.
 const STRIPE_API_VERSION = '2026-02-25.preview';
@@ -13,16 +13,29 @@ function siteOrigin(event) {
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed.' });
   try {
+    // Which option was chosen: 'book1' (Book 1) or 'full-course' (every book).
+    const { productKey = DEFAULT_PRODUCT } = JSON.parse(event.body || '{}');
+    const product = PRODUCTS[productKey];
+    if (!product) return json(400, { error: 'Unknown course option.' });
+    // A price that isn't set up yet (e.g. the full course before launch) is a clear "not yet", not a crash.
+    const priceId = process.env[product.priceEnv];
+    if (!priceId) return json(409, { error: 'This option isn’t available yet. Please check back soon.', code: 'not_available' });
+
     // Signing in is optional: guests pay first and are signed in when Stripe sends them back.
     const user = await authenticatedUser(event);
-    if (user && await hasCourseAccess(user.id)) return json(409, { error: 'You already have full access.', code: 'already_paid' });
-    const priceId = required('STRIPE_BOOK1_PRICE_ID');
+    // Don't sell what they already have (Book 1 owners can still upgrade to the full course).
+    if (user) {
+      const owned = await ownedProducts(user.id);
+      if (product.books.every((book) => unlocksBook(owned, book))) return json(409, { error: 'You already have this.', code: 'already_paid' });
+    }
     const origin = siteOrigin(event);
     const form = new URLSearchParams({
       mode: 'payment',
       'line_items[0][price]': priceId,
       'line_items[0][quantity]': '1',
       'managed_payments[enabled]': 'true',
+      // Tells the webhook and the return page which product this purchase unlocks.
+      'metadata[product_key]': productKey,
       // Shows an "Add promotion code" field on Stripe's checkout page (codes are made in the Stripe dashboard).
       allow_promotion_codes: 'true',
       success_url: `${origin}/Splash-draftv3-parrot.html?checkout=success&session_id={CHECKOUT_SESSION_ID}`,

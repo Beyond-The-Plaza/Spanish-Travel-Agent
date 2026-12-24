@@ -331,7 +331,7 @@ async function openModule(i) {
   }
 
   const access = await window.courseAccess.refreshEntitlement();
-  if (!access.paid) return window.courseAccess.showPaywall();
+  if (!window.courseAccess.unlocksBook(m.book, access.products || [])) return window.courseAccess.showPaywall();
   render(i);
   try {
     const protectedHtml = await window.courseAccess.fetchLesson(m.slug);
@@ -479,13 +479,13 @@ function updateSwitcher(i) {
 
 buildSwitcher();
 
-/* Book 1 buyers lose the padlock on Book 1 modules. If access can't be checked
-   (backend down), the padlocks are left as they are. */
+/* A paid module loses its padlock once the account owns its book (Book 1, or the full course
+   for every book). If access can't be checked (backend down), the padlocks are left as they are. */
 function updateSwitcherLocks(access) {
   if (!access || !access.loaded || access.unavailable || access.configurationRequired) return;
   switcher.querySelectorAll('.sw-item').forEach((el) => {
     const m = modules[Number(el.dataset.i)];
-    el.classList.toggle('is-locked', m.access === 'paid' && !(access.paid && m.book === 1));
+    el.classList.toggle('is-locked', m.access === 'paid' && !window.courseAccess.unlocksBook(m.book, access.products || []));
   });
 }
 window.addEventListener('btp:entitlement', (event) => updateSwitcherLocks(event.detail));

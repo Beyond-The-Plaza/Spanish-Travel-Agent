@@ -16,7 +16,8 @@ export const modules = [
     culture:"Estoy cansado means you had a long day — not that you're a tired person. Your mood is always temporary in Spanish." },
   /* Step 1 of a paid multi-step module ships static (`preview`); steps 2+ come from the
      protected lesson function. `stepLabels` is static so locked dots and "1 of N" render offline.
-     `book:1` marks the modules the Book 1 purchase unlocks (their switcher padlock is removed). */
+     `book` is which purchase unlocks it: 1 = Book 1 (or the full course); 2 / 3 = full course only.
+     Give every new paid module a book, or no purchase will unlock it. */
   { n:2, title:"Going Places", track:"Beginner", level:"A1–A2", students:"All students", access:"paid", book:1, slug:"m2-going-places",
     preview:"modules/preview/m2-going-places.html",
     stepLabels:["Overview · 1 of 6","IR · 2 of 6","Near future · 3 of 6","A + el = al · 4 of 6","Where to? · 5 of 6","Practice · 6 of 6"] },

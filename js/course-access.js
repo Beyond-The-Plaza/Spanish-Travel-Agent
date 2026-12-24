@@ -44,6 +44,13 @@
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
 
+  /* Which purchase covers which book (mirrors PRODUCTS in netlify/functions/_course.js).
+     Books: 1 = M1–M6 · 2 = M7–M11 · 3 = M12–M16. */
+  const PRODUCT_BOOKS = { book1: [1], 'full-course': [1, 2, 3] };
+  function unlocksBook(book, products = entitlement.products || []) {
+    return products.some((key) => (PRODUCT_BOOKS[key] || []).includes(book));
+  }
+
   const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   async function loadEntitlement() {
@@ -73,7 +80,9 @@
     if (!response.ok) return entitlement = { loaded: true, paid: false, ...account };
     const data = await response.json();
     if (data.paid && data.user) rememberUser(data.user.id);
-    return entitlement = { loaded: true, paid: Boolean(data.paid), ...account, user: data.user };
+    // `products` = what's unlocked ('book1', 'full-course'); older servers only said `paid` (= Book 1).
+    const products = Array.isArray(data.products) ? data.products : (data.paid ? ['book1'] : []);
+    return entitlement = { loaded: true, paid: Boolean(data.paid), products, ...account, user: data.user };
   }
 
   /* What each pop-up form does when submitted. The returned text is shown under the form. */
@@ -122,7 +131,7 @@
 
   /* Signed-in members buy against their account; anyone else checks out as a guest
      and is signed in automatically when Stripe sends them back. */
-  async function startCheckout() {
+  async function startCheckout(productKey = 'book1') {
     const supabase = getClient();
     if (!supabase) throw new Error('Course payments have not been configured yet.');
     const { data: { session } } = await supabase.auth.getSession();
@@ -131,14 +140,15 @@
     const response = await fetch('/.netlify/functions/create-checkout-session', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ productKey: config.courseProductKey })
+      body: JSON.stringify({ productKey })
     });
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
       throw new Error('Checkout is not available on this deployment yet. Publish this branch through Netlify, where the secure payment function can run.');
     }
     const data = await response.json();
-    if (response.status === 409) { await refreshEntitlement(); showPaywall(); return; }
+    if (data.code === 'not_available') throw new Error(data.error);   // e.g. that option's price isn't set up yet
+    if (response.status === 409) { await refreshEntitlement(); showPaywall(); return; }   // they already own it
     if (!response.ok) throw new Error(data.error || 'Unable to start checkout.');
     window.location.assign(data.url);
   }
@@ -153,7 +163,8 @@
     document.body.appendChild(modal);
     const message = modal.querySelector('.course-access__message');
     modal.addEventListener('click', async (event) => {
-      const action = event.target.closest('[data-course-action]')?.dataset.courseAction;
+      const trigger = event.target.closest('[data-course-action]');
+      const action = trigger?.dataset.courseAction;
       if (action === 'close') return modal.remove();
       if (action === 'login') { event.preventDefault(); return showLogin(); }
       if (action === 'forgot') { event.preventDefault(); return showForgot(); }
@@ -166,7 +177,9 @@
         return window.location.reload();
       }
       if (action !== 'checkout') return;
-      try { message.textContent = 'Opening secure checkout…'; await startCheckout(); } catch (error) { message.textContent = error.message; }
+      event.preventDefault();
+      // data-product picks the option: 'book1' (default) or 'full-course'.
+      try { message.textContent = 'Opening secure checkout…'; await startCheckout(trigger.dataset.product); } catch (error) { message.textContent = error.message; }
     });
     const form = modal.querySelector('form');
     if (form) form.addEventListener('submit', async (event) => {
@@ -187,13 +200,26 @@
     if (entitlement.paid) {
       // A guest buyer arrives signed in but without a password; this is the moment to set one.
       const setPassword = entitlement.hasPassword ? '' : `<p>Set a password so you can log in on any device.</p>${passwordForm('Save password')}`;
-      return openModal('You’re in', `<p>You have lifetime access to Book 1 (Modules 1–6).</p>${setPassword}`);
+      if (unlocksBook(3)) return openModal('You’re in', `<p>You have lifetime access to the full course: every book, including new modules as they’re released.</p>${setPassword}`);
+      return openModal('You’re in', `<p>You have lifetime access to Book 1 (Modules 1–6).</p>${setPassword}
+        <p class="course-access__alt">Want everything? <a href="#" data-course-action="checkout" data-product="full-course">Unlock the full course</a></p>`);
     }
     // Can't tell whether they've paid, so never offer a purchase here.
     if (entitlement.unavailable) return openModal('Temporarily unavailable', '<p>We can’t reach the course service right now. Please try again shortly.</p>');
     const login = entitlement.signedIn ? '' : '<p class="course-access__alt">Already bought it? <a href="#" data-course-action="login">Log in</a></p>';
-    openModal('Unlock Book 1', `<p>Lifetime access to Book 1 (Modules 1–6), with audio and interactive practice. One payment, no subscription. Module 1 is free for everyone, so you can try it first.</p>
-      <button class="course-access__primary" data-course-action="checkout">Unlock Book 1</button>${login}`);
+    openModal('Unlock the Plaza', `<p>Here are your options for unlocking more interactive lessons, with audio (and soon, a voice coach!). One payment, no subscription.</p>
+      <div class="course-access__options">
+        <div class="course-access__option course-access__option--recommended">
+          <span class="course-access__badge">Recommended</span>
+          <button class="course-access__primary" type="button" data-course-action="checkout" data-product="book1">Unlock Book 1</button>
+          <p class="course-access__option-desc"><strong>Modules 1–6 · Beginner Track.</strong> Module 1 is free for everyone, so you can try it first.</p>
+        </div>
+        <div class="course-access__option">
+          <button class="course-access__secondary" type="button" data-course-action="checkout" data-product="full-course">Unlock Full Course</button>
+          <p class="course-access__option-desc"><strong>Lifetime access to every module and book,</strong> including the Intermediate Track (M6–M11) and the Advanced Track (M12–M16) as they’re released.</p>
+        </div>
+      </div>
+      <p class="course-access__alt"><a href="outline.html" target="_blank" rel="noopener">See the full course map →</a></p>${login}`);
   }
 
   async function showLogin(intro = 'Log in with the email you used at checkout.') {
@@ -228,7 +254,7 @@
   async function showAccount() {
     if (!entitlement.loaded) await refreshEntitlement();
     if (!entitlement.signedIn) return showLogin();
-    const access = entitlement.paid ? 'You have full access to Book 1.' : 'This account hasn’t unlocked Book 1 yet.';
+    const access = unlocksBook(3) ? 'You have the full course.' : unlocksBook(1) ? 'You have Book 1 (Modules 1–6).' : 'This account hasn’t unlocked any modules yet.';
     openModal('Your account', `<p>Signed in as <strong>${escapeHtml(entitlement.email || '')}</strong>. ${access}</p>
       ${passwordForm(entitlement.hasPassword ? 'Change password' : 'Set a password')}
       <p class="course-access__alt"><a href="#" data-course-action="logout">Log out</a></p>`);
@@ -364,7 +390,7 @@
     try { await withStore('readwrite', (store) => store.clear()); } catch (error) { /* nothing to clear */ }
   }
 
-  window.courseAccess = { refreshEntitlement, showPaywall, showLogin, showSignup, showAccount, startCheckout, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
+  window.courseAccess = { refreshEntitlement, showPaywall, showLogin, showSignup, showAccount, startCheckout, unlocksBook, fetchLesson, getCachedLesson, cacheLesson, clearLessonCache, get entitlement() { return entitlement; } };
   if (configured()) {
     getClient().auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') { forgetUser(); clearLessonCache(); }

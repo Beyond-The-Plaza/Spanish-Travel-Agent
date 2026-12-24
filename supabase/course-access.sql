@@ -30,5 +30,22 @@ as $$ select id from auth.users where lower(email) = lower(p_email) limit 1 $$;
 revoke all on function public.course_user_id_for_email(text) from public, anon, authenticated;
 grant execute on function public.course_user_id_for_email(text) to service_role;
 
+-- Two products (Dec 2026): 'book1' (Book 1, Modules 1–6) and 'full-course' (every book).
+-- Every purchase before then was stored as 'full-course'. Decision: early buyers paid $49 for
+-- Book 1 (live price price_1UgnYWQ1gGE3651VnI4veGcf), more than the full course now costs, so
+-- their real purchases (cs_live_…) KEEP the full course as a thank-you. Only sandbox test
+-- purchases (cs_test_…, same database) become Book 1. Run once, after deploying the
+-- two-product code.
+update public.user_entitlements
+set product_key = 'book1', updated_at = now()
+where product_key = 'full-course' and stripe_checkout_session_id like 'cs_test_%';
+
+-- Only if real customers bought Book 1 at the new $15 price (price_1UpMvCQ1gGE3651VmdbzM7qm)
+-- BEFORE the two-product code was deployed: the old code stored those as 'full-course' too.
+-- Put their checkout session IDs (from Stripe › Payments, live mode) in the list and run:
+-- update public.user_entitlements
+-- set product_key = 'book1', updated_at = now()
+-- where product_key = 'full-course' and stripe_checkout_session_id in ('cs_live_…', 'cs_live_…');
+
 -- Create a private bucket in Storage named "course-modules". Do not make it
 -- public and do not add public read policies for it.
