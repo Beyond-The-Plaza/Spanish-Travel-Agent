@@ -336,12 +336,15 @@
   <div class="dp-grid">
     <div class="dp-cell"><div class="dp-cell-label">Level</div><div class="dp-cell-val" id="dp-level"></div></div>
     <div class="dp-cell"><div class="dp-cell-label">Core focus</div><div class="dp-cell-val" id="dp-focus"></div></div>
+    <!-- Hidden on the public map: it named the students each module was built from.
     <div class="dp-cell"><div class="dp-cell-label">Students</div><div class="dp-cell-val" id="dp-students"></div></div>
+    -->
   </div>
   <button class="dp-close" onclick="closeDetail()">Close ✕</button>
 </div>
 
-<!-- Source files -->
+<!-- Source files: hidden now that this map is public (linked from the "Unlock the Plaza"
+     pop-up), since it named the private lesson files and students. Uncomment for internal use.
 <div class="sources-strip">
   <span class="src-label">Source files</span>
   <span class="src-item"><span class="src-dot" style="background:var(--teal-600)"></span>Beginner.xlsx</span>
@@ -351,6 +354,7 @@
   <span class="src-item"><span class="src-dot" style="background:var(--cor-600)"></span>Laura DELE B2/C1.xlsx</span>
   <span class="src-item"><span class="src-dot" style="background:var(--gray-600)"></span>Verb_Conjugation.xlsx (cross-file ref)</span>
 </div>
+-->
 
 <script>
 const data = {
@@ -427,7 +431,8 @@ function openDetail(m, track, color) {
   document.getElementById('dp-hook').textContent     = '\u201c' + m.hook + '\u201d';
   document.getElementById('dp-level').textContent    = m.level;
   document.getElementById('dp-focus').textContent    = m.focus;
-  document.getElementById('dp-students').textContent = m.students;
+  // Students cell is commented out above; uncomment both together to bring it back.
+  // document.getElementById('dp-students').textContent = m.students;
   panel.classList.add('show');
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
