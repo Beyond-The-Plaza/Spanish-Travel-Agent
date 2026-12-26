@@ -13,11 +13,11 @@
  */
 
 const POPUP_ROUTES = {
-  m0: { reviewFn: () => hidePopup(), nextFn: () => { hidePopup(); window.render(1); } },
-  m1: { reviewFn: () => hidePopup(), nextFn: () => { hidePopup(); window.openModule(2); } },
   // Routes target a module by its NUMBER (openModuleByNumber), not its array
-  // index — the array shifts whenever an earlier module (e.g. M3, M5, M6, M7)
-  // gets inserted, which previously broke these silently.
+  // index — the array shifts whenever an earlier entry is inserted (e.g. M3, M5,
+  // M6, M7, or Conversation Mode at the top), which previously broke these silently.
+  m0: { reviewFn: () => hidePopup(), nextFn: () => { hidePopup(); window.openModuleByNumber(1); } },
+  m1: { reviewFn: () => hidePopup(), nextFn: () => { hidePopup(); window.openModuleByNumber(2); } },
   m2: { reviewFn: () => hidePopup(), nextFn: () => { hidePopup(); window.openModuleByNumber(3); } },
   m3: { reviewFn: () => hidePopup(), nextFn: () => { hidePopup(); window.openModuleByNumber(4); } },
   m4: { reviewFn: () => hidePopup(), nextFn: () => { hidePopup(); window.openModuleByNumber(5); } },
