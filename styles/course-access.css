@@ -12,6 +12,18 @@
 .course-access__close { position: absolute; top: .7rem; right: .8rem; padding: .2rem; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 23px; }
 .course-access__alt { margin-top: .9rem; text-align: center; font-size: 13px !important; }
 .course-access__alt a { color: var(--olive); }
+/* "Unlock the Plaza": the two purchase options, Book 1 (recommended) and the full course. */
+.course-access__card { max-height: calc(100dvh - 3rem); overflow-y: auto; }
+.course-access__options { display: grid; gap: .75rem; margin-top: 1rem; }
+.course-access__option { position: relative; padding: 1rem; border: 1px solid rgba(61,74,46,.18); border-radius: 6px; }
+.course-access__option--recommended { border: 1.5px solid var(--gold, #C9A84C); background: rgba(201,168,76,.08); }
+.course-access__option .course-access__primary,
+.course-access__option .course-access__secondary { margin-top: 0; }
+.course-access__badge { position: absolute; top: -.6rem; right: .9rem; padding: 2px 8px; border-radius: 999px; background: var(--gold, #C9A84C); color: var(--white, #fff); font: 500 9px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.course-access__secondary { width: 100%; padding: 12px; border: 1px solid var(--olive); border-radius: 3px; background: transparent; color: var(--olive); cursor: pointer; font: 500 10px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.course-access__secondary:hover { background: rgba(61,74,46,.06); }
+.course-access .course-access__option-desc { margin-top: .55rem; font-size: 13px; }
+.course-access__option-desc strong { color: var(--charcoal, #1C1C1A); font-weight: 500; }
 .course-access__message { min-height: 1.25em; margin-top: .8rem; color: var(--terracotta) !important; font-size: 12px !important; }
 /* Paid modules show a small padlock after their level in the module switcher's list.
    The SVG is used as a mask so the icon inherits the text colour. */

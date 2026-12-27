@@ -51,13 +51,27 @@ async function supabase(path, options = {}) {
   }
 }
 
-async function hasCourseAccess(userId) {
-  const response = await supabase(`/rest/v1/user_entitlements?user_id=eq.${encodeURIComponent(userId)}&product_key=eq.full-course&status=eq.active&select=id`, {
+/* What each purchase unlocks, stored as user_entitlements.product_key. Book 1 is the Beginner
+   Track (Modules 1–6); the full course is every book, including modules released later.
+   Books: 1 = M1–M6 · 2 = M7–M11 (Intermediate) · 3 = M12–M16 (Advanced). */
+const PRODUCTS = {
+  book1: { priceEnv: 'STRIPE_BOOK1_PRICE_ID', books: [1] },
+  'full-course': { priceEnv: 'STRIPE_FULL_COURSE_PRICE_ID', books: [1, 2, 3] }
+};
+const DEFAULT_PRODUCT = 'book1';
+
+/* The products this account owns and hasn't had refunded. */
+async function ownedProducts(userId) {
+  const response = await supabase(`/rest/v1/user_entitlements?user_id=eq.${encodeURIComponent(userId)}&status=eq.active&select=product_key`, {
     headers: { Accept: 'application/json' }
   });
   // A failed lookup must never read as "not paid": that would show a buy button to a paying customer.
   if (!response.ok) throw new BackendUnavailableError(`Entitlement lookup returned ${response.status}`);
-  return (await response.json()).length > 0;
+  return (await response.json()).map((row) => row.product_key).filter((key) => PRODUCTS[key]);
+}
+
+function unlocksBook(products, book) {
+  return products.some((key) => PRODUCTS[key].books.includes(book));
 }
 
 async function stripeGet(path) {
@@ -121,10 +135,12 @@ async function claimUnconfirmedAccount(userId) {
 }
 
 async function grantAccess(session, userId) {
+  // Checkout records which product was bought; sessions from before that existed were Book 1.
+  const productKey = PRODUCTS[session.metadata?.product_key] ? session.metadata.product_key : DEFAULT_PRODUCT;
   const response = await supabase('/rest/v1/user_entitlements?on_conflict=user_id,product_key', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ user_id: userId, product_key: 'full-course', status: 'active', stripe_customer_id: session.customer, stripe_checkout_session_id: session.id, updated_at: new Date().toISOString() })
+    body: JSON.stringify({ user_id: userId, product_key: productKey, status: 'active', stripe_customer_id: session.customer, stripe_checkout_session_id: session.id, updated_at: new Date().toISOString() })
   });
   if (!response.ok) throw new Error(`Could not save access: ${await response.text()}`);
 }
@@ -144,4 +160,4 @@ function stripeSignatureIsValid(payload, signature) {
   // --- END webhook signature hardening ---
 }
 
-module.exports = { json, unavailable, BackendUnavailableError, required, authenticatedUser, supabase, hasCourseAccess, stripeGet, courseUserForSession, grantAccess, stripeSignatureIsValid };
+module.exports = { json, unavailable, BackendUnavailableError, required, authenticatedUser, supabase, PRODUCTS, DEFAULT_PRODUCT, ownedProducts, unlocksBook, stripeGet, courseUserForSession, grantAccess, stripeSignatureIsValid };
