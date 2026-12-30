@@ -1,4 +1,4 @@
-/* Conversation cards for meetups (conversation-cards.html), built from Book 1 (Modules 1–6):
+1/* Conversation cards for meetups (conversation-cards.html), built from Book 1 (Modules 1–6):
    the same examples, scenes and speaking challenges as the lessons.
 
    band     — which level button deals the card: 'A1' (M1–M2) · 'A2' (M3–M5) · 'B1' (M6)
